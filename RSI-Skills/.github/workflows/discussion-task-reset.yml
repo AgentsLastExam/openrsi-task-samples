@@ -1,0 +1,127 @@
+name: Reset private Discussion task
+run-name: "${{ (github.event.client_payload.source_repository || inputs.source_repository) == 'OpenRSI-Foundation/OpenRSI-X' && 'Science' || 'Discussion' }} #${{ github.event.client_payload.discussion_number }} reset:${{ github.event.client_payload.triggering_comment_node_id }}${{ (github.event.client_payload.source_repository || inputs.source_repository) == 'OpenRSI-Foundation/OpenRSI-X' && ' origin:OpenRSI-Foundation/OpenRSI-X' || '' }}"
+
+on:
+  repository_dispatch:
+    types: [discussion_task_reset]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discussion-task-${{ github.event.client_payload.discussion_node_id }}
+  cancel-in-progress: true
+
+jobs:
+  reset:
+    if: ${{ github.event.client_payload.source_repository != 'OpenRSI-Foundation/OpenRSI-X' || vars.RSI_X_BOT_ENABLED == 'true' }}
+    runs-on: ${{ fromJSON((vars.RSI_X_CONTROL_RUNNER_ENABLED == 'true') && format('["self-hosted","Linux","X64","rsi-x-control","rsi-control-run-{0}-{1}-reset"]', github.run_id, github.run_attempt) || '"ubuntu-24.04"') }}
+    permissions:
+      contents: read
+    env:
+      PYTHONPATH: ${{ github.workspace }}/trusted/skills
+      RSI_SOURCE_REPOSITORY: ${{ github.event.client_payload.source_repository }}
+    steps:
+      - name: Checkout private Skills
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          path: trusted/skills
+
+      - name: Validate reset payload
+        env:
+          RSI_EVENT_PATH: ${{ github.event_path }}
+          RSI_RESET_ROOT: ${{ runner.temp }}/rsi-reset
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RSI_RESET_ROOT"
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          event = json.loads(Path(os.environ["RSI_EVENT_PATH"]).read_text())
+          if event.get("action") != "discussion_task_reset":
+              raise SystemExit("invalid repository_dispatch action")
+          payload = event.get("client_payload")
+          legacy_required = {
+              "source_repository",
+              "discussion_number",
+              "discussion_node_id",
+              "triggering_comment_node_id",
+          }
+          required = legacy_required | {"trigger_kind"}
+          if not isinstance(payload, dict) or set(payload) not in (legacy_required, required):
+              raise SystemExit("invalid reset payload")
+          if payload.get("trigger_kind", "comment") != "comment":
+              raise SystemExit("invalid reset trigger kind")
+          if payload["source_repository"] not in {"OpenRSI-Foundation/OpenRSI-Index", "OpenRSI-Foundation/OpenRSI-X"}:
+              raise SystemExit("invalid source repository")
+          if type(payload["discussion_number"]) is not int or payload["discussion_number"] <= 0:
+              raise SystemExit("invalid Discussion number")
+          node = re.compile(r"[A-Za-z0-9_-]+\Z")
+          for key in ("discussion_node_id", "triggering_comment_node_id"):
+              if not isinstance(payload[key], str) or node.fullmatch(payload[key]) is None:
+                  raise SystemExit("invalid node ID")
+          from automation.discussion_task.source import SOURCE
+          if payload["source_repository"] != SOURCE.repository:
+              raise SystemExit("source context mismatch")
+          with Path(os.environ["GITHUB_ENV"]).open("a") as stream:
+              stream.write(f"RSI_SOURCE_NAME={SOURCE.name}\n")
+          destination = Path(os.environ["RSI_RESET_ROOT"]) / "dispatch.json"
+          destination.write_text(
+              json.dumps(payload, sort_keys=True, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Create State write token
+        id: state-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_GITHUB_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: RSI-Task-State
+          permission-contents: write
+
+      - name: Checkout private State main
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: OpenRSI-Foundation/RSI-Task-State
+          ref: main
+          token: ${{ steps.state-token.outputs.token }}
+          persist-credentials: false
+          path: trusted/state
+
+      - name: Create Discussion write token
+        id: discussion-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: ${{ env.RSI_SOURCE_NAME }}
+          permission-discussions: write
+          permission-members: read
+
+      - name: Reset Discussion task state
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.discussion-token.outputs.app-slug }}
+          RSI_STATE_WRITE_TOKEN: ${{ steps.state-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          askpass="$(mktemp)"
+          trap 'rm -f "$askpass"; unset RSI_STATE_GIT_PASSWORD GIT_ASKPASS GIT_TERMINAL_PROMPT' EXIT
+          printf '%s\n' '#!/bin/sh' 'case "$1" in *Username*) printf "%s\n" "x-access-token";; *) printf "%s\n" "$RSI_STATE_GIT_PASSWORD";; esac' > "$askpass"
+          chmod 700 "$askpass"
+          export RSI_STATE_GIT_PASSWORD="$RSI_STATE_WRITE_TOKEN"
+          export GIT_ASKPASS="$askpass"
+          export GIT_TERMINAL_PROMPT=0
+          python3 -m automation.discussion_task reset \
+            --dispatch "$RUNNER_TEMP/rsi-reset/dispatch.json" \
+            --state-root "$GITHUB_WORKSPACE/trusted/state"

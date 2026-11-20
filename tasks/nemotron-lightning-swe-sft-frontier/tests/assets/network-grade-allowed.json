@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "source": "the SWE-V instances whose official tests need the internet, approved by the task owner (decision 8's seven ids and three sphinx ids of mini added on 2026-10-05); only the task owner changes this set, and gate-freeze refuses any id outside it",
+  "ids": [
+    "matplotlib__matplotlib-20488",
+    "psf__requests-1142",
+    "psf__requests-1724",
+    "psf__requests-1766",
+    "psf__requests-1921",
+    "psf__requests-2317",
+    "sphinx-doc__sphinx-10435",
+    "sphinx-doc__sphinx-7985",
+    "sphinx-doc__sphinx-8269",
+    "sphinx-doc__sphinx-8475"
+  ]
+}

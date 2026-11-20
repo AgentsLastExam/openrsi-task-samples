@@ -1,0 +1,5 @@
+site.env
+__pycache__/
+*.pyc
+# Recorded fixtures are compressed and must be committed.
+!fixtures/**/*.xz

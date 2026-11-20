@@ -1,0 +1,4 @@
+interface:
+  display_name: "RSI Proposal Interview"
+  short_description: "Develop science proposals and submit them to Discussions"
+  default_prompt: "Use $rsi-proposal-interview to start a fresh task interview, using task-intake for the domain and training questions first, then develop the proposal for the selected route; for Science, save one confirmed proposal with its embedded contract and submit them to OpenRSI-X Discussions by default."

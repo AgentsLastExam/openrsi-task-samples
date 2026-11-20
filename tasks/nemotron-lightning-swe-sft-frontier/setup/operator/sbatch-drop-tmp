@@ -1,0 +1,20 @@
+#!/bin/bash
+# The profile's scheduler.submit_binary on a site whose GPU nodes declare no
+# temporary disk to Slurm (sinfo -o %d shows 0): there Slurm refuses every job
+# that asks for --tmp with a positive size ("Requested node configuration is
+# not available"). The pinned harness renders --tmp=<task.toml storage_mb>M
+# for every single node run and build job and has no profile switch for it.
+# This wrapper removes exactly that one argument and passes every other
+# argument, in order, to the sbatch found on PATH. Node scratch stays
+# checked: the harness run script refuses to start when the profile's
+# apptainer.temp_root has less than storage_mb free on the node.
+set -euo pipefail
+real=$(command -v sbatch) || { echo "sbatch-drop-tmp: sbatch is not on PATH" >&2; exit 127; }
+args=()
+for arg in "$@"; do
+    case "$arg" in
+        --tmp=[0-9]*M) ;;
+        *) args+=("$arg") ;;
+    esac
+done
+exec "$real" ${args[@]+"${args[@]}"}

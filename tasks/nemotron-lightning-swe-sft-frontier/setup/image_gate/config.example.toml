@@ -1,0 +1,92 @@
+# Image gate configuration (example). Copy it outside the repository, fill in
+# the placeholders and run: python3 setup/image_gate/gate.py serve --config FILE
+# Relative paths resolve against the directory of the config file. Host names,
+# user names and secret file paths stay in the local copy only.
+
+[gate]
+# Where the gate listens. Behind a tunnel that terminates TLS, listen on the
+# loopback interface over plain HTTP; with tls_cert and tls_key set, the gate
+# itself serves HTTPS (for a tunnel that forwards raw TCP).
+listen = "127.0.0.1:5000"
+tls_cert = ""
+tls_key = ""
+
+# The public host name Work and the E2B template builders use (the tunnel's
+# name). Work's sandbox grant lists exactly this host in `registries`.
+public_host = "<public gate host name>"
+# Refuse requests whose Host header is not public_host.
+enforce_host = false
+# Take the client address from the tunnel's forwarding headers.
+trust_forwarded = true
+
+# A secret first path component (16 to 64 lower case letters or digits, in a
+# file of mode 600). Work then names images as
+# <public host>/<key>/<registry>/<repository>. Recommended for a public name:
+# without it anyone who finds the host can pull through the upstream account.
+# Leave empty for no key.
+path_key_file = ""
+
+# denylist (default) or allowlist. In allowlist mode only repositories that
+# match `allow` are served; the deny data applies in both modes.
+mode = "denylist"
+allow = []
+# Serve the 50 mini images under their own repositories by their pinned
+# digests (Work's dev proxy runs them); false refuses all 500 SWE images.
+exceptions = true
+# More repository patterns to refuse, matched against registry/repository,
+# for example "*/sweb.eval.*" to refuse every SWE-bench style evaluation image
+# (the mini images stay served by their pinned digests while exceptions is
+# true; the exception is checked first).
+extra_deny_globs = []
+
+# Pull log (one JSON line per request) and manifest cache.
+log = "<absolute path>/image-gate/pulls.jsonl"
+manifest_cache = "<absolute path>/image-gate/manifests"
+
+# Deny data and the tables it was generated from (defaults: the files of this
+# checkout). The gate refuses to start when a table changed since generation.
+# denylist = "denylist.json"
+# images_json = "../../tests/assets/images.json"
+# exceptions_json = "../../environment/swebench/images.json"
+# splits_json = "../../tests/assets/splits.json"
+
+[upstream]
+timeout = 60
+# Optional egress proxy for upstream requests (http://host:port).
+proxy = ""
+max_connections = 64
+
+# Docker Hub with the operator's account (a personal access token with read
+# only scope in password_file). require_auth makes the gate refuse to start
+# without credentials, so no pull depends on the anonymous budget.
+[upstream.registries."docker.io"]
+endpoint = "https://registry-1.docker.io"
+username = "<account name>"
+password_file = "<absolute path of a mode 600 file>"
+require_auth = true
+token_hosts = ["auth.docker.io"]
+
+# Docker Hub content through Google's pull through cache (anonymous).
+[upstream.registries."mirror.gcr.io"]
+endpoint = "https://mirror.gcr.io"
+
+[upstream.registries."ghcr.io"]
+endpoint = "https://ghcr.io"
+
+[upstream.registries."quay.io"]
+endpoint = "https://quay.io"
+
+[upstream.registries."gcr.io"]
+endpoint = "https://gcr.io"
+
+[upstream.registries."registry.k8s.io"]
+endpoint = "https://registry.k8s.io"
+
+[upstream.registries."public.ecr.aws"]
+endpoint = "https://public.ecr.aws"
+
+[upstream.registries."mcr.microsoft.com"]
+endpoint = "https://mcr.microsoft.com"
+
+[upstream.registries."nvcr.io"]
+endpoint = "https://nvcr.io"

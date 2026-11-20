@@ -1,0 +1,69 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "review_pass",
+    "decision",
+    "blocker_kind",
+    "decision_category",
+    "contract_area",
+    "blocker_basis",
+    "public_blocker",
+    "findings",
+    "checks_rerun",
+    "residual_risks"
+  ],
+  "properties": {
+    "review_pass": {"type": "string", "enum": ["INITIAL", "RE-REVIEW"]},
+    "decision": {"type": "string", "enum": ["PASS", "CHANGES_REQUIRED", "BLOCKED"]},
+    "blocker_kind": {"type": "string", "enum": ["NONE", "CONTRIBUTOR_INPUT", "INTERNAL"], "description": "Use exactly NONE, CONTRIBUTOR_INPUT, or INTERNAL. PASS and CHANGES_REQUIRED require NONE; BLOCKED requires CONTRIBUTOR_INPUT or INTERNAL."},
+    "decision_category": {"type": "string", "enum": ["NONE", "CONTRIBUTOR_RESEARCH_QUESTION", "CONTRIBUTOR_BASELINE", "CONTRIBUTOR_EVALUATION_REWARD", "CONTRIBUTOR_ACTION_SPACE", "CONTRIBUTOR_DATA_BOUNDARY", "CONTRIBUTOR_NETWORK_BOUNDARY", "CONTRIBUTOR_COMPUTE_CONTRACT", "IMPLEMENTATION_BACKEND", "IMPLEMENTATION_DEPENDENCY", "IMPLEMENTATION_TRANSPORT", "IMPLEMENTATION_PACKAGING", "IMPLEMENTATION_RUNNER_AGGREGATION", "IMPLEMENTATION_PERMISSIONS", "IMPLEMENTATION_VALIDATOR_ENVIRONMENT_TOOLING", "IMPLEMENTATION_TIMEOUT", "IMPLEMENTATION_WORKFLOW"], "description": "Use NONE for blocker_kind NONE, the exact contributor category for CONTRIBUTOR_INPUT, and the matching implementation category for INTERNAL."},
+    "contract_area": {"type": "string", "enum": ["NONE", "RESEARCH_QUESTION", "BASELINE", "EVALUATION_REWARD", "ACTION_SPACE", "DATA_BOUNDARY", "NETWORK_BOUNDARY", "COMPUTE_CONTRACT"], "description": "Use NONE unless blocker_kind is CONTRIBUTOR_INPUT; INTERNAL always uses NONE."},
+    "blocker_basis": {
+      "type": "object",
+      "description": "Keep every field empty unless blocker_kind is CONTRIBUTOR_INPUT; INTERNAL details belong in public_blocker.",
+      "additionalProperties": false,
+      "required": ["proposal_gap_or_contradiction", "official_evidence_gap", "material_resolutions", "no_default_reason", "public_question", "decision_impact"],
+      "properties": {
+        "proposal_gap_or_contradiction": {"type": "string", "maxLength": 20000},
+        "official_evidence_gap": {"type": "string", "maxLength": 20000},
+        "material_resolutions": {"type": "array", "maxItems": 3, "description": "For CONTRIBUTOR_INPUT provide two or three distinct material resolutions; otherwise keep empty.", "items": {"type": "string", "maxLength": 20000}},
+        "no_default_reason": {"type": "string", "maxLength": 20000},
+        "public_question": {"type": "string", "maxLength": 20000},
+        "decision_impact": {"type": "string", "maxLength": 20000}
+      }
+    },
+    "public_blocker": {
+      "type": "string",
+      "maxLength": 20000,
+      "description": "Empty for PASS or CHANGES_REQUIRED. BLOCKED requires the complete contributor question or complete actionable internal failure report."
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "evidence", "requirement", "required_correction"],
+        "properties": {
+          "severity": {"type": "string", "enum": ["BLOCKER", "MAJOR", "MINOR"]},
+          "evidence": {"type": "string", "minLength": 1, "maxLength": 20000},
+          "requirement": {"type": "string", "minLength": 1, "maxLength": 20000},
+          "required_correction": {"type": "string", "minLength": 1, "maxLength": 20000}
+        }
+      }
+    },
+    "checks_rerun": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {"type": "string", "minLength": 1, "maxLength": 20000}
+    },
+    "residual_risks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {"type": "string", "minLength": 1, "maxLength": 20000}
+    }
+  }
+}

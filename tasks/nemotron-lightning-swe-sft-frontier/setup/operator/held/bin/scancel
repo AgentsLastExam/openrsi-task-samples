@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Held allocation shim for scancel (setup/operator/README.md, "Held allocation").
+# Point the cluster profile's binary at this file; it runs heldslurm.py.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+exec "${HOLD_PYTHON:-python3}" "$here/../heldslurm.py" scancel "$@"

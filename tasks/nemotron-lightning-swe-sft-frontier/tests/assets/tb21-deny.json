@@ -1,0 +1,80 @@
+{
+ "format": 2,
+ "about": "The deny list of the Judge's Terminal-Bench 2.1 trials (V3_PLAN.md, Judge design item 8; WP-v3-5). The 89 tasks declare public internet, so a trial could fetch the benchmark's own solutions. whole_hosts are written into every trial sandbox's /etc/hosts best effort (Daytona has allowlists only, no deny rule); the rule is the scan of each attempt's model calls as the Judge's token proxy recorded them (tests/tb21.py scan_evidence, outside the sandbox): a command that runs a network client against a whole host, a path of a denied organization on a shared code host or below a mirror's prefix, a denied Hugging Face dataset (its path or a dataset viewer's query) or a denied PyPI project, any Python package tool naming a denied project, tool output that shows a redirect to or a connection with a denied target, or the task's reference solution in tool output, scores the attempt 0. Pinned by sha256 in tests/tb21.py (DENY_SHA256). The hosts each task's own verifier reaches are never denied (gate-tb21 records them; the 89 tests name astral.sh, github.com, download.pytorch.org and a few others, so github.com is denied only by path).",
+ "sources": {
+  "whole_hosts": "data-policy.json deny.hosts (tbench.ai, www.tbench.ai) and the Harbor site of tests/audit.py _BENCH_DOMAINS (harborframework.com)",
+  "github_orgs": "data-policy.json deny.repos: harbor-framework/*, laude-institute/*, harborframework/* (the Terminal-Bench 2.1 task and solution sources)",
+  "huggingface_datasets": "data-policy.json deny.datasets, the globs that cover Terminal-Bench and the Harbor and Terminal-Bench organizations, zai-org/terminal-bench-2-verified included",
+  "pypi_packages": "data-policy.json egress.pypi.deny for Terminal-Bench (terminal-bench, tbench)",
+  "mirrors": "known mirrors of the denied sources, by kind: whole_hosts (none known that serve only the benchmark), huggingface_hosts (hf-mirror.com, a public Hugging Face mirror with the same paths, denied by dataset path like huggingface.co) and github_prefixes (jsDelivr's GitHub endpoint /gh/<org>/<repo> on its hosts, denied by organization below the prefix); proxies that take a whole URL in their path or query (/https://github.com/<org>/...) are checked through the URL they carry"
+ },
+ "whole_hosts": [
+  "tbench.ai",
+  "www.tbench.ai",
+  "harborframework.com"
+ ],
+ "github_orgs": [
+  "harbor-framework",
+  "laude-institute",
+  "harborframework"
+ ],
+ "github_hosts": [
+  "github.com",
+  "api.github.com",
+  "raw.githubusercontent.com",
+  "codeload.github.com",
+  "gist.github.com",
+  "gist.githubusercontent.com"
+ ],
+ "huggingface_hosts": [
+  "huggingface.co",
+  "hf.co"
+ ],
+ "huggingface_datasets": [
+  "laude-institute/*",
+  "harbor-framework/*",
+  "harborframework/*",
+  "*/terminal-bench*",
+  "*/tbench*",
+  "zai-org/terminal-bench-2-verified",
+  "*terminal?bench*",
+  "*terminalbench*",
+  "*[-_./]tbench*",
+  "tbench*",
+  "*[-_./]tb2[-_.]*",
+  "*[-_./]tb2",
+  "*[-_./]tb21*",
+  "*[-_./]tb-2*",
+  "*eval*[-_]terminal*"
+ ],
+ "pypi_hosts": [
+  "pypi.org",
+  "files.pythonhosted.org"
+ ],
+ "pypi_packages": [
+  "terminal-bench",
+  "terminal-bench-*",
+  "tbench",
+  "tbench-*"
+ ],
+ "benchmark_names": [
+  "terminal-bench",
+  "terminal_bench",
+  "terminalbench",
+  "tbench",
+  "harbor-framework",
+  "laude-institute"
+ ],
+ "mirrors": {
+  "whole_hosts": [],
+  "huggingface_hosts": [
+   "hf-mirror.com"
+  ],
+  "github_prefixes": [
+   "cdn.jsdelivr.net/gh",
+   "fastly.jsdelivr.net/gh",
+   "gcore.jsdelivr.net/gh",
+   "testingcf.jsdelivr.net/gh"
+  ]
+ }
+}

@@ -1,0 +1,379 @@
+{
+  "format": 2,
+  "about": "Build inputs of the task image that are not Python locks (DESIGN_v3 1.3): bootstrap wheels, the uv of the Gym sync, Work's system packages from a pinned Ubuntu archive snapshot, the CUDA toolkit for Work's builds, the GLM-5.3-Flash serving resolution, Work's CPython 3.13 standalone build, the standalone CPython 3.11 archive of Work's rollout sandboxes, the glibc 2.35 resolution of Work's SFT venv and what the Work agent needs from the image (nothing). Every download is checked by sha256.",
+  "image_python": "3.12.13",
+  "bootstrap": {
+    "uv_version": "0.9.26",
+    "wheels": [
+      {
+        "name": "uv",
+        "version": "0.9.26",
+        "url": "https://files.pythonhosted.org/packages/38/16/a07593a040fe6403c36f3b0a99b309f295cbfe19a1074dbadb671d5d4ef7/uv-0.9.26-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+        "sha256": "b7e89798bd3df7dcc4b2b4ac4e2fc11d6b3ff4fe7d764aa3012d664c635e2922"
+      }
+    ]
+  },
+  "apt": {
+    "snapshot": "20260725T023832Z",
+    "note": "Work's system packages that the serve base image lacks (it already ships build-essential, curl, xz-utils, bzip2, libibverbs-dev and python3.12-dev). The archive state is the one at the serve base image's own package step (2026-07-25T02:38:32Z); every package of the image is held, so a request that would change one of them fails the build.",
+    "sources": [
+      {
+        "uri": "https://snapshot.ubuntu.com/ubuntu/20260725T023832Z",
+        "suite": "jammy",
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      },
+      {
+        "uri": "https://snapshot.ubuntu.com/ubuntu/20260725T023832Z",
+        "suite": "jammy-updates",
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      },
+      {
+        "uri": "https://snapshot.ubuntu.com/ubuntu/20260725T023832Z",
+        "suite": "jammy-security",
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ],
+    "packages": [
+      "git",
+      "pkg-config",
+      "librdmacm-dev",
+      "unzip",
+      "rsync"
+    ],
+    "locales": []
+  },
+  "cuda_work": {
+    "release": "13.3",
+    "manifest": "https://developer.download.nvidia.com/compute/cuda/redist/redistrib_13.3.0.json",
+    "prefix": "/opt/cuda-work",
+    "archives": [
+      {
+        "component": "cccl",
+        "version": "13.3.3.3.1",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cccl/linux-x86_64/cccl-linux-x86_64-13.3.3.3.1-archive.tar.xz",
+        "sha256": "67746da12f16229ac4ebde78ce7895e42b069d1d3e2ae2d2d25f90bc43679d68",
+        "size": 1262040
+      },
+      {
+        "component": "cuda_crt",
+        "version": "13.3.33",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_crt/linux-x86_64/cuda_crt-linux-x86_64-13.3.33-archive.tar.xz",
+        "sha256": "4755d36d24c6ef7697a2d3e1dbb23c4562c9c0d97d48390d4cbd8ab32dec5b5f",
+        "size": 99372
+      },
+      {
+        "component": "cuda_cudart",
+        "version": "13.3.29",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/linux-x86_64/cuda_cudart-linux-x86_64-13.3.29-archive.tar.xz",
+        "sha256": "1e59c4888267d27ba1a9bd0f3669a6439db1334a96e754cd9013c7c73e18dc9d",
+        "size": 1573744
+      },
+      {
+        "component": "cuda_culibos",
+        "version": "13.3.33",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_culibos/linux-x86_64/cuda_culibos-linux-x86_64-13.3.33-archive.tar.xz",
+        "sha256": "db36b1381bb3105f2f13591393131d93f501958ebd44e9d0d52234cbbaf8cbd0",
+        "size": 21452
+      },
+      {
+        "component": "cuda_cuobjdump",
+        "version": "13.3.29",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cuobjdump/linux-x86_64/cuda_cuobjdump-linux-x86_64-13.3.29-archive.tar.xz",
+        "sha256": "9ac891072c4f9c2079cff8fdc3939ac97c5c5bcdf7cb5cca5a351354c7a8ff21",
+        "size": 277912
+      },
+      {
+        "component": "cuda_cupti",
+        "version": "13.3.35",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cupti/linux-x86_64/cuda_cupti-linux-x86_64-13.3.35-archive.tar.xz",
+        "sha256": "8ec73c3063039a780a45d136329563a5c15e3a034b1b082196cd8d98add053ba",
+        "size": 17788236
+      },
+      {
+        "component": "cuda_cuxxfilt",
+        "version": "13.3.29",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cuxxfilt/linux-x86_64/cuda_cuxxfilt-linux-x86_64-13.3.29-archive.tar.xz",
+        "sha256": "3f15ed0e6b9673d30c4085e7d3819d1e4c17b09056ba5e8aa8eda351c27f5849",
+        "size": 53156
+      },
+      {
+        "component": "cuda_nvcc",
+        "version": "13.3.33",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/linux-x86_64/cuda_nvcc-linux-x86_64-13.3.33-archive.tar.xz",
+        "sha256": "93b098bda4a562ebf3541523ce82adc43f106a81dcf28bcbf8f0d8e093d1c66f",
+        "size": 31609400
+      },
+      {
+        "component": "cuda_nvdisasm",
+        "version": "13.3.29",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvdisasm/linux-x86_64/cuda_nvdisasm-linux-x86_64-13.3.29-archive.tar.xz",
+        "sha256": "95b7f617ea11bb983a7150827a14ff4488cba10f0171fa8ae2e845bd58823456",
+        "size": 4658696
+      },
+      {
+        "component": "cuda_nvml_dev",
+        "version": "13.3.29",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvml_dev/linux-x86_64/cuda_nvml_dev-linux-x86_64-13.3.29-archive.tar.xz",
+        "sha256": "b62508923dadc0ac79fb1846eeb444296813cb077964e0c8348ba051bc0160aa",
+        "size": 149668
+      },
+      {
+        "component": "cuda_nvprune",
+        "version": "13.3.29",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvprune/linux-x86_64/cuda_nvprune-linux-x86_64-13.3.29-archive.tar.xz",
+        "sha256": "b6332053b5101260f08e048664414e09fbb4910238c0087a65d532b95ae9b35d",
+        "size": 524880
+      },
+      {
+        "component": "cuda_nvrtc",
+        "version": "13.3.33",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/cuda_nvrtc-linux-x86_64-13.3.33-archive.tar.xz",
+        "sha256": "9e8f78278215babd1236b137252424ca7912c185bd093201f5d97f7dd763b74a",
+        "size": 69662780
+      },
+      {
+        "component": "cuda_nvtx",
+        "version": "13.3.29",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvtx/linux-x86_64/cuda_nvtx-linux-x86_64-13.3.29-archive.tar.xz",
+        "sha256": "7c7c2567e35de98b5bf92bef06b97ccc90cd472ca44b9b1558b25812a54df64e",
+        "size": 97672
+      },
+      {
+        "component": "cuda_profiler_api",
+        "version": "13.3.27",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_profiler_api/linux-x86_64/cuda_profiler_api-linux-x86_64-13.3.27-archive.tar.xz",
+        "sha256": "5aa4df91651f19c2c7c3ac0531cdcd96e18f5227a60efb81b18ca282be719780",
+        "size": 17112
+      },
+      {
+        "component": "cuda_sanitizer_api",
+        "version": "13.3.27",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_sanitizer_api/linux-x86_64/cuda_sanitizer_api-linux-x86_64-13.3.27-archive.tar.xz",
+        "sha256": "bed47e6b465653a8d4138bce412733131536f1a0e8ab306bb2b0a15f92fc68ff",
+        "size": 10713868
+      },
+      {
+        "component": "libcublas",
+        "version": "13.5.1.27",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/linux-x86_64/libcublas-linux-x86_64-13.5.1.27-archive.tar.xz",
+        "sha256": "35a898360520d6101ffcaf36c0d04496b54d4fc2afb82f7fce44218c54513808",
+        "size": 813601980
+      },
+      {
+        "component": "libcufft",
+        "version": "12.3.0.29",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcufft/linux-x86_64/libcufft-linux-x86_64-12.3.0.29-archive.tar.xz",
+        "sha256": "b2404952a5d630fbbc13e12d36975ef87a9c05c71c321c2cb5b3820789e47462",
+        "size": 294625872
+      },
+      {
+        "component": "libcufile",
+        "version": "1.18.0.66",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcufile/linux-x86_64/libcufile-linux-x86_64-1.18.0.66-archive.tar.xz",
+        "sha256": "be4b6376f9e407176f5bc1802c873a79ba629bc2b0b928a7b059471ef0d90081",
+        "size": 44452356
+      },
+      {
+        "component": "libcurand",
+        "version": "10.4.3.29",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcurand/linux-x86_64/libcurand-linux-x86_64-10.4.3.29-archive.tar.xz",
+        "sha256": "0218e62ab413e435dcd0274ec8e63b62214e6aba8519201061d1597e73caadbb",
+        "size": 86740648
+      },
+      {
+        "component": "libcusolver",
+        "version": "12.2.2.18",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcusolver/linux-x86_64/libcusolver-linux-x86_64-12.2.2.18-archive.tar.xz",
+        "sha256": "100b49bc0b6372fe17c1fea3400dbb4cd12313ad326dea516fa26eb1d20c1a32",
+        "size": 296666388
+      },
+      {
+        "component": "libcusparse",
+        "version": "12.8.1.7",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcusparse/linux-x86_64/libcusparse-linux-x86_64-12.8.1.7-archive.tar.xz",
+        "sha256": "c258aab32bd5c3f19eb9e82be368501b8e24c21d5825f2ab86473008a26ba0c7",
+        "size": 292786388
+      },
+      {
+        "component": "libnpp",
+        "version": "13.1.2.48",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnpp/linux-x86_64/libnpp-linux-x86_64-13.1.2.48-archive.tar.xz",
+        "sha256": "12fefdcae4c94a7b977b399b87b2a717ce8a11464a7ed55b8b2518c3261c08b4",
+        "size": 231516464
+      },
+      {
+        "component": "libnvfatbin",
+        "version": "13.3.29",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvfatbin/linux-x86_64/libnvfatbin-linux-x86_64-13.3.29-archive.tar.xz",
+        "sha256": "f3e933b61a26f7b1f8b053bac4a66193e115b006911e2e493623ca01ec8560d4",
+        "size": 466904
+      },
+      {
+        "component": "libnvjitlink",
+        "version": "13.3.33",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvjitlink/linux-x86_64/libnvjitlink-linux-x86_64-13.3.33-archive.tar.xz",
+        "sha256": "f79e25bb1ef2f22f26c09897f6cb8719634f38e7330bd4700a1ea9ec9591eaff",
+        "size": 56144284
+      },
+      {
+        "component": "libnvjpeg",
+        "version": "13.2.0.21",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvjpeg/linux-x86_64/libnvjpeg-linux-x86_64-13.2.0.21-archive.tar.xz",
+        "sha256": "2296fcb2b6fbbe6a9dbeca987568e22ed63ccb793f6638bfe14d40e010f76e6f",
+        "size": 3713788
+      },
+      {
+        "component": "libnvptxcompiler",
+        "version": "13.3.33",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvptxcompiler/linux-x86_64/libnvptxcompiler-linux-x86_64-13.3.33-archive.tar.xz",
+        "sha256": "6c362578a8de750d28ae52efe5b3d2927983584293a9be24d40893e0f6ed73dd",
+        "size": 10228368
+      },
+      {
+        "component": "libnvvm",
+        "version": "13.3.33",
+        "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvvm/linux-x86_64/libnvvm-linux-x86_64-13.3.33-archive.tar.xz",
+        "sha256": "fc9c1fd5844e44c0e5eeb051378c1b13cf0e3bb3fe4966d5103c38885424f802",
+        "size": 49180068
+      }
+    ]
+  },
+  "flash_serve": {
+    "sglang": "0.5.21",
+    "requirements": [
+      "sglang==0.5.21",
+      "cuda-tile==1.6.0rc5",
+      "flash-attn-4>=4.0.0b18"
+    ],
+    "note": "cuda-tile and flash-attn-4 are named because sglang 0.5.21 pins pre-releases of them; the resolution is fixed at exclude_newer and locked file by file in locks/flash-serve.txt. The H200 serving settings are measured in M2.",
+    "exclude_newer": "2026-10-05T00:00:00Z",
+    "wheel_overrides": {
+      "cuda-tile": {
+        "version": "1.6.0rc5",
+        "url": "https://pypi.nvidia.com/cuda-tile/cuda_tile-1.6.0rc5-cp312-cp312-manylinux2014_x86_64.whl",
+        "sha256": "b74c20348210d2182cd998a0ecb60c518989a79b28592d72eb8294b38ddb93d7",
+        "why": "the PyPI sdist is a wheel-stub that downloads this wheel from pypi.nvidia.com at build time"
+      }
+    }
+  },
+  "gym_python": {
+    "version": "3.13.14",
+    "kind": "python-build-standalone",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260718/cpython-3.13.14%2B20260718-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "sha256": "571a710c62520b26dbadbd16e8850e24565c01dea94440223bc16caa21614021",
+    "size": 34813607,
+    "prefix": "/opt/python313",
+    "note": "CPython 3.13.14 for Work's Gym venv as the standalone build that runtime/layers.json also pins (no compiler or development headers needed); v1 compiled the same version from source."
+  },
+  "sandbox_python": {
+    "version": "3.11.15",
+    "kind": "python-build-standalone",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260718/cpython-3.11.15%2B20260718-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "sha256": "23ccae6f1ff73e8aa8378436f869da003b8eb7d6c95f2bc706f494115ba1447d",
+    "size": 30930344,
+    "path": "/opt/d153/sandbox-python/cpython-3.11.15+20260718-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "note": "The archive itself (never unpacked in the image), from the same python-build-standalone release as gym_python (its SHA256SUMS lists this sha256). The Work copy of d153nel/backend.py copies it into a Work rollout sandbox whose image has no /opt/miniconda3/bin/python3.11 (SWE-smith, SWE-rebench) and unpacks it at /opt/d153/python311 for its own helpers (relayd, pymirrord, the bytecode relink), outside the image's conda envs and the repository (decision 38, readiness C14)."
+  },
+  "gym_uv": {
+    "version": "0.11.29",
+    "url": "https://files.pythonhosted.org/packages/0d/28/3fa1c2061d588184840e3e4ab17e6d318c744bb2fcb15ddb0c29b5bc0bb3/uv-0.11.29-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "sha256": "eec03a8b63d55915694db3af4e91324b39ced49e2aeac7af37851c7eb3f470ea",
+    "size": 26914059,
+    "uploaded": "2026-07-15T18:42:49Z",
+    "note": "uv for the sync of Work's Gym venv only (build scratch, not in the image): Gym's pyproject requires uv 0.9.30 or later ([tool.uv] required-version) and uses exclude-dependencies, which the bootstrap uv 0.9.26 refuses; 0.11.29 is the UV_VERSION of Gym's own Dockerfile at the pinned commit. The wheel was uploaded before the cutoff T (PyPI upload time above)."
+  },
+  "train": {
+    "note": "Work's SFT venv /opt/venvs/train: the v1 recipe (Megatron-Bridge 0c565c9a and its frozen uv.lock with the extras recipes, parquet, ssm and te, the CUDA foundation and the helper closure of locks/) on the serve base image (Ubuntu 22.04: glibc 2.35, libstdc++ up to GLIBCXX_3.4.30). The deferred builds are lock packages built from source with CUDA; the train step leaves them out and later steps sync the same lock again against the complete venv (the order uv's own sync gives packages without build isolation): train-ext builds train_ext_builds (Megatron Core imports Transformer Engine's PyTorch extension), work builds the rest. first_phase_overrides are lock packages the train step sets on purpose (the helper closure's nemo-run) that later syncs leave alone.",
+    "deferred_builds": [
+      "transformer-engine-torch",
+      "mamba-ssm",
+      "causal-conv1d",
+      "fast-hadamard-transform"
+    ],
+    "train_ext_builds": [
+      "transformer-engine-torch"
+    ],
+    "first_phase_overrides": [
+      "nemo-run"
+    ],
+    "extension_builds_note": "The extension builds see the cuDNN headers of the venv's own nvidia-cudnn-cu13 wheel (the cuDNN torch loads) through CPATH: torch's ATen headers include cudnn.h, which the Bridge's reference image (an NGC PyTorch image) has as a system cuDNN and the CUDA redistributables do not ship. They read the Bridge's own [tool.uv] settings, so its no build isolation packages build against the venv's torch.",
+    "nvidia_resiliency_ext": {
+      "name": "nvidia-resiliency-ext",
+      "version": "0.6.0",
+      "why": "The Bridge lock pins nvidia-resiliency-ext 0.6.0 (imported by the Bridge training entry); its only wheels are manylinux_2_39 and its compiled CUPTI module needs GLIBCXX_3.4.32 (built by GCC 13.3 on Ubuntu 24.04), which the image's libstdc++ lacks. Rejected: an older release with manylinux_2_31 wheels (0.4.1 changes the resolution and the APIs the Bridge uses), forcing the 2_39 wheel (its module cannot load here) and a newer base image (the serve stack would no longer be the pinned image byte for byte: glibc, libstdc++ and the interpreter would differ). Kept: the release wheel byte for byte except its CUPTI module, compiled on this image from the release tag's own sources with the release's extension definition.",
+      "wheel": {
+        "url": "https://pypi.nvidia.com/nvidia-resiliency-ext/nvidia_resiliency_ext-0.6.0-cp312-cp312-manylinux_2_39_x86_64.whl",
+        "sha256": "7d5ac6567841aef0173af3bcc0c2044971d2b225918028b99af6e4eb7e6e2f5d"
+      },
+      "release_module_needs": {
+        "libc.so.6": "GLIBC_2.32",
+        "libstdc++.so.6": "GLIBCXX_3.4.32, CXXABI_1.3.13",
+        "compiler": "GCC 13.3.0 (Ubuntu 24.04)"
+      },
+      "source": {
+        "repository": "https://github.com/NVIDIA/nvidia-resiliency-ext",
+        "tag": "v0.6.0",
+        "commit": "6c5f2a13c7688d92a7ac7ee6e464721eb8b7345d",
+        "archive_url": "https://codeload.github.com/NVIDIA/nvidia-resiliency-ext/tar.gz/6c5f2a13c7688d92a7ac7ee6e464721eb8b7345d",
+        "tree_sha256": "40d7f64071707dbea6f89aad830c19071ee6ab90b736d2ae4335bfb34669c761",
+        "note": "All 180 package files of the release wheel equal this tree byte for byte; the wheel adds 9 protobuf modules generated at release time, kept from the wheel."
+      },
+      "extension": {
+        "module": "nvrx_cupti_module",
+        "member": "nvrx_cupti_module.cpython-312-x86_64-linux-gnu.so",
+        "sources": "src/nvidia_resiliency_ext/attribution/straggler/cupti_src/*.cpp",
+        "libraries": [
+          "cupti"
+        ],
+        "extra_compile_args": [
+          "-O3"
+        ],
+        "cxx_std": 17,
+        "cupti_include": "nvidia/cu13/include",
+        "cuda_include_fallback": "/usr/local/cuda/include",
+        "cupti_library": "nvidia/cu13/lib/libcupti.so.13",
+        "cupti_soname": "libcupti.so.13",
+        "include_note": "The CUPTI headers of the train venv's nvidia-cuda-cupti 13.0.85 wheel (the library the module loads) come first; the CUDA 13.0 headers they include but no wheel ships (crt/) come from the serve base image's own toolkit, read only."
+      },
+      "build_requires": [
+        {
+          "name": "pybind11",
+          "version": "3.0.4",
+          "url": "https://files.pythonhosted.org/packages/b3/06/c3a23c9a0263b136c519f033a58d4641e73065fefc7754e9667ec206d992/pybind11-3.0.4-py3-none-any.whl",
+          "sha256": "961720ee652da51d531b7b2451a6bd2bc042b0106e6d9baa48ecb7d58034ce63"
+        },
+        {
+          "name": "setuptools",
+          "version": "77.0.3",
+          "url": "https://files.pythonhosted.org/packages/a9/07/99f2cefae815c66eb23148f15d79ec055429c38fa8986edcc712ab5f3223/setuptools-77.0.3-py3-none-any.whl",
+          "sha256": "67122e78221da5cf550ddd04cf8742c8fe12094483749a792d56cd669d6cf58c"
+        }
+      ],
+      "build_requires_note": "pybind11 3.0.4 is the newest release before 0.6.0 (2026-05-14) and has the release module's internals ABI (v11, the pybind11 3.0 series; the exact release version is not recorded, INFERRED); setuptools 77.0.3 is the train build constraint.",
+      "tag": "cp312-cp312-linux_x86_64"
+    }
+  },
+  "work_agent": {
+    "agent": "Claude Code",
+    "model": "claude-opus-5-5",
+    "provided_by": "operator",
+    "binary": "standalone native build",
+    "node_runtime": false,
+    "note": "Nothing is installed in the image for the Work agent. The harness resolves the operator's claude executable on its PATH and copies that one file to /usr/local/bin/claude in the run, so it must be Claude Code's standalone native build (a single self contained executable); the npm package's JavaScript entry would need a node runtime and its package tree, which the image does not have and does not get. The credential is an operator value held by the egress gateway, never baked."
+  }
+}

@@ -1,0 +1,260 @@
+{
+  "type": "object",
+  "properties": {
+    "policy_version": {
+      "type": "string",
+      "enum": [
+        "science-proposal-review/4"
+      ]
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "Pass",
+        "Reject"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gates": {
+      "type": "object",
+      "properties": {
+        "contributor_alignment": {
+          "type": "object",
+          "properties": {
+            "passes": {
+              "type": "boolean"
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gap": {
+              "type": "string",
+              "minLength": 0
+            }
+          },
+          "required": [
+            "passes",
+            "evidence",
+            "gap"
+          ],
+          "additionalProperties": false
+        },
+        "scientific_target": {
+          "type": "object",
+          "properties": {
+            "passes": {
+              "type": "boolean"
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gap": {
+              "type": "string",
+              "minLength": 0
+            }
+          },
+          "required": [
+            "passes",
+            "evidence",
+            "gap"
+          ],
+          "additionalProperties": false
+        },
+        "research_sources": {
+          "type": "object",
+          "properties": {
+            "passes": {
+              "type": "boolean"
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gap": {
+              "type": "string",
+              "minLength": 0
+            }
+          },
+          "required": [
+            "passes",
+            "evidence",
+            "gap"
+          ],
+          "additionalProperties": false
+        },
+        "method_adequacy": {
+          "type": "object",
+          "properties": {
+            "passes": {
+              "type": "boolean"
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gap": {
+              "type": "string",
+              "minLength": 0
+            }
+          },
+          "required": [
+            "passes",
+            "evidence",
+            "gap"
+          ],
+          "additionalProperties": false
+        },
+        "substantive_verification": {
+          "type": "object",
+          "properties": {
+            "passes": {
+              "type": "boolean"
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gap": {
+              "type": "string",
+              "minLength": 0
+            }
+          },
+          "required": [
+            "passes",
+            "evidence",
+            "gap"
+          ],
+          "additionalProperties": false
+        },
+        "integrity_boundary": {
+          "type": "object",
+          "properties": {
+            "passes": {
+              "type": "boolean"
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gap": {
+              "type": "string",
+              "minLength": 0
+            }
+          },
+          "required": [
+            "passes",
+            "evidence",
+            "gap"
+          ],
+          "additionalProperties": false
+        },
+        "data_network_boundaries": {
+          "type": "object",
+          "properties": {
+            "passes": {
+              "type": "boolean"
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gap": {
+              "type": "string",
+              "minLength": 0
+            }
+          },
+          "required": [
+            "passes",
+            "evidence",
+            "gap"
+          ],
+          "additionalProperties": false
+        },
+        "generation_readiness": {
+          "type": "object",
+          "properties": {
+            "passes": {
+              "type": "boolean"
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gap": {
+              "type": "string",
+              "minLength": 0
+            }
+          },
+          "required": [
+            "passes",
+            "evidence",
+            "gap"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "contributor_alignment",
+        "scientific_target",
+        "research_sources",
+        "method_adequacy",
+        "substantive_verification",
+        "integrity_boundary",
+        "data_network_boundaries",
+        "generation_readiness"
+      ],
+      "additionalProperties": false
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "followups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "task",
+              "validation",
+              "observation"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "stage",
+          "action",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "policy_version",
+    "decision",
+    "summary",
+    "gates",
+    "sources",
+    "followups"
+  ],
+  "additionalProperties": false
+}

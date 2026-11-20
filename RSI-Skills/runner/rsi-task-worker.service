@@ -1,0 +1,19 @@
+[Unit]
+Description=RSI login-first pool of up to six disposable GitHub Actions task runners
+
+[Service]
+Type=simple
+UMask=0077
+Environment=PYTHONUNBUFFERED=1
+WorkingDirectory=/home/nsl/Yuetai/RSI_server/RSI-Skills
+ExecStartPre=-/usr/bin/docker rm --force rsi-task-worker-NSL-W2-slot-1 rsi-task-worker-NSL-W2-slot-2 rsi-task-worker-NSL-W2-slot-3 rsi-task-worker-NSL-W2-slot-4 rsi-task-worker-NSL-W2-slot-5 rsi-task-worker-NSL-W2-slot-6
+ExecStart=/usr/bin/python3 -m automation.runner.launch_pool --repository OpenRSI-Foundation/RSI-Skills --auth-file /home/nsl/.codex-rsi-task-worker/slot-1/auth.json --auth-file /home/nsl/.codex-rsi-task-worker/slot-2/auth.json --auth-file /home/nsl/.codex-rsi-task-worker/slot-3/auth.json --api-auth-file /home/nsl/.codex-rsi-task-worker/slot-4/auth.json --api-auth-file /home/nsl/.codex-rsi-task-worker/slot-5/auth.json --api-auth-file /home/nsl/.codex-rsi-task-worker/slot-6/auth.json --provider-config /home/nsl/.codex-rsi-task-worker/api-provider.toml --archive-root /home/nsl/Yuetai/RSI_server/runner-runs --restart-delay 5 --poll-interval 15
+ExecStop=-/usr/bin/docker stop --timeout 10 rsi-task-worker-NSL-W2-slot-1 rsi-task-worker-NSL-W2-slot-2 rsi-task-worker-NSL-W2-slot-3 rsi-task-worker-NSL-W2-slot-4 rsi-task-worker-NSL-W2-slot-5 rsi-task-worker-NSL-W2-slot-6
+ExecStopPost=-/usr/bin/docker rm --force rsi-task-worker-NSL-W2-slot-1 rsi-task-worker-NSL-W2-slot-2 rsi-task-worker-NSL-W2-slot-3 rsi-task-worker-NSL-W2-slot-4 rsi-task-worker-NSL-W2-slot-5 rsi-task-worker-NSL-W2-slot-6
+Restart=always
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

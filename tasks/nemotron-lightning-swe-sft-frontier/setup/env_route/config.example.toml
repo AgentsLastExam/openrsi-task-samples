@@ -1,0 +1,191 @@
+# Environment route configuration (example). Copy it outside the repository,
+# fill in the placeholders and run: python3 setup/env_route serve --config FILE
+# Relative paths resolve against the directory of the config file. Secret
+# files are mode 600; host names and key paths stay in the local copy only.
+
+state_dir = "<absolute path>/env-route/state"
+# The route's Ed25519 receipt key: python3 setup/env_route keygen --out FILE
+signing_key_file = "<absolute path of a mode 600 file>"
+# Defaults to the checkout's environment/data-policy.json.
+# data_policy = "<absolute path>/data-policy.json"
+# The label of every route sandbox in Daytona (aes_run) and the ledger.
+run_id = "d153-envroute"
+# daytona (the [daytona] tables below) or e2b (the [e2b] tables, commented below).
+sandbox_provider = "daytona"
+
+[listen]
+# Only the egress gateway reaches the route: keep it on the loopback interface.
+host = "127.0.0.1"
+port = 28760
+
+# The gateway's forwarding token (python3 setup/env_route token --name gateway
+# --role gateway); the gateway holds the token itself in [envroute] token_file.
+[[tokens]]
+name = "gateway"
+sha256 = "<sha256 hex of the gateway token>"
+role = "gateway"
+
+[proposer]
+# Settled by decision 3; the configuration is checked against these values.
+model = "gpt-6.1-sol"
+harness = "codex"
+codex_version = "0.162.1"
+reasoning_effort = "xhigh"
+episode_timeout_s = 7200
+# chatgpt: the ChatGPT login through the proposer's egress gateway (the
+# default); api_key: the backup, an OpenAI API key behind that gateway.
+route = "chatgpt"
+# The proposer gateway's token (OPENAI_API_KEY inside the proposer sandbox).
+gateway_token_file = "<absolute path of a mode 600 file>"
+# A file whose first line is the proposer gateway's agent route URL (read again
+# for every episode and rubric review, so a restarted tunnel reaches them).
+base_url_file = "<absolute path>/codex_base_url"
+context_window = 500000
+# The proposer gateway's login file, read only for the plan check.
+chatgpt_auth_file = "<absolute path>/chatgpt-auth.json"
+allowed_plans = ["pro"]
+# Hosts mapped to nothing in the proposer sandbox's hosts file (best effort:
+# Daytona's network settings are allowlists only).
+blocked_hosts = ["tbench.ai", "www.tbench.ai", "swebench.com", "www.swebench.com"]
+blocked_url_patterns = ["terminal-bench", "terminal_bench", "tbench", "swe-bench", "swebench", "swe_bench"]
+# Optional key of the web search tool; without it the proposer has no web tools.
+# serper_key_file = "<absolute path of a mode 600 file>"
+
+[aes]
+# The AutoEnvScaling settings of the route: backend and harbor_env daytona,
+# proposer_timeout_s 7200, the proposer image (a daytona-dockerfile reference).
+settings_file = "<absolute path>/aes-route.toml"
+# The installed fork tree; check --aes compares its digest with the pin of
+# environment/rl/rl-pins.json.
+root = "<absolute path>/autoenvscaling"
+
+[daytona]
+# The route's ADMISSION organization: the AutoEnvScaling validation and rubric
+# review trials, the offline trials and the Daytona builder. Any key of an
+# organization can exec into any of its sandboxes, so this key never belongs
+# to the organization that runs Work and the Judge (check compares the files
+# below) and never enters a proposer sandbox.
+key_file = "<absolute path of a mode 600 file>"
+organization = "<the admission organization's name>"
+work_key_files = ["<absolute path of the Work and Judge key file>"]
+# api_url = "<Daytona API URL>"
+# target = "us"
+
+[daytona.proposer]
+# The route's PROPOSER organization: the proposer sandboxes (open internet)
+# and the child trials their tools start with this key, which is inside the
+# proposer sandbox. A third organization, apart from admission and from Work
+# and the Judge; check refuses the same key or organization name.
+key_file = "<absolute path of a mode 600 file>"
+organization = "<the proposer organization's name>"
+
+# E2B instead of Daytona (owner decision of 2026-11-06): set sandbox_provider = "e2b"
+# at the top of this file, replace the two Daytona tables above by these and use
+# sandbox.backend = sandbox.harbor_env = "e2b" in the AutoEnvScaling settings.
+# Any key of an E2B team can reach every sandbox of that team, so the same
+# rule holds: two teams of the route's own, apart from Work's and the Judge's.
+# Every route sandbox is tagged d153_run (run_id) and d153_role and written to
+# its team's ledger; metadata adds more tags (a team shared with other work).
+# [e2b]
+# key_file = "<absolute path of a mode 600 file>"
+# team = "<the admission team's name>"
+# work_key_files = ["<absolute path of the Work and Judge key file>"]
+# metadata = { owner = "<short name>" }
+#
+# [e2b.proposer]
+# key_file = "<absolute path of a mode 600 file>"
+# team = "<the proposer team's name>"
+#
+# Operator decision D3 (b) of 2026-11-08 (issue 17): with a single E2B key the
+# route's admission and proposer sandboxes share the team of Work and the Judge
+# and are kept apart by the tags only. Set shared_team = true in [e2b] (then
+# work_key_files and [e2b.proposer] may be left out; the proposer gets the
+# admission key and team). check reports it as team_isolation instead of
+# refusing the shared key. Daytona refuses shared_team.
+# shared_team = true
+
+[limits]
+max_live = 16
+max_live_during_round = 12
+# The operator kit writes this file when a Judge round starts and removes it
+# when the round ends (python3 setup/env_route round on|off --config FILE).
+round_signal_file = "<absolute path>/env-route/ROUND"
+child_reserve = 2
+max_concurrent_chains = 6
+max_revisions = 2
+infra_retries = 2
+auto_revise = true
+# After a restart, sandboxes of the crashed process that the stop cleanup
+# cannot confirm ended stay counted this long (a child trial's 3 h lifetime
+# plus a margin).
+restart_hold_s = 11400
+
+[budget]
+max_chains = 600
+max_episodes = 1500
+tokens = 2000000000
+episode_reserve_tokens = 2000000
+review_tokens = 200000
+# Only with route = "api_key": a USD budget and the prices per million tokens.
+# usd = 1000
+# episode_reserve_usd = 5
+# [budget.prices]
+# input_per_mtok = 0
+# cached_input_per_mtok = 0
+# output_per_mtok = 0
+
+[admission]
+# Defaults: the checkout's tests/assets Terminal-Bench 2.1 and SWE-bench
+# Verified tasks and tests/integrity.py.
+# Operator side only, never served: the Judge's protected table and the
+# complete agent route log of the egress gateway (logs/agent-fps.bin).
+protected_table = "<absolute path>/protected-shingles.bin"
+agent_log = "<absolute path>/gateway-state/logs/agent-fps.bin"
+# Exact files (sha256) the operator read and admits although the screens
+# cannot read them (a format the route does not open, a large binary).
+unscanned_allow_sha256 = []
+
+[image]
+# command: the operator's build and push command; daytona (or e2b, with
+# sandbox_provider e2b): a builder in a sandbox of the route's admission
+# organization (not yet tried).
+builder = "command"
+command = ["<build program>", "{context}", "{dockerfile}", "{repository}", "{tag}"]
+command_env = []
+# The operator's environment namespace, an upstream registry of the image gate.
+registry = "<registry host>"
+namespace = "<namespace>"
+# The image gate's own configuration file (its policy and upstream client).
+gate_config = "<absolute path>/image-gate.toml"
+# With builder = "daytona": the builder sandbox (admission organization)
+# builds a tarball without pushing and holds no credential; the operator host
+# pushes the tarball and prints the digest (crane push prints a reference
+# ending in @sha256:...). The credentials stay on the operator host.
+# builder_image = "<daemonless builder image, kaniko style>"
+# push_command = ["crane", "push", "{tar}", "{repository}:{tag}"]
+# push_command_env = ["DOCKER_CONFIG"]
+timeout_s = 3600
+# The offline trials run the pushed digest: through the image gate pin Work
+# runs (pin) or the namespace registry by the same digest (registry).
+verify_by = "pin"
+
+[gateway]
+# build reads file receipts and files through the Work gateway with an
+# operator token, and checks the receipts with the gateway's public key.
+url = "<gateway URL>"
+operator_token_file = "<absolute path of a mode 600 file>"
+public_key = "<ed25519 public key hex of the gateway>"
+
+# Each source pins the dataset revisions the operator chose (revision, or
+# revisions = [...]); a receipt at any other revision is refused.
+[[build.sources]]
+repo = "<owner/dataset of Harbor tasks>"
+path = "*.tar.gz"
+revision = "<40 hex commit of the dataset>"
+converter = "harbor-archive"
+
+[[build.sources]]
+repo = "<owner/dataset of the Tmax tasks>"
+path = "tasks.zip"
+revision = "<40 hex commit of the dataset>"
+converter = "tmax-zip"

@@ -1,0 +1,99 @@
+name: Refresh task bundles
+run-name: "Task bundle refresh (${{ inputs.dry_run && 'dry run' || 'apply' }}) by ${{ github.actor }}"
+
+# Manual only: replaces RSI-Harness/ and the validator/runner Skills in
+# published task repositories through pull requests (automation/bundle_refresh.py).
+on:
+  workflow_dispatch:
+    inputs:
+      repositories:
+        description: Comma-separated task repositories; empty for every task repository
+        required: false
+        default: ""
+      index_ref:
+        description: OpenRSI-Index ref whose RSI-Harness/ is installed
+        required: true
+        default: main
+      dry_run:
+        description: Only report; push nothing
+        type: boolean
+        default: true
+      merge:
+        description: Merge pull requests that have no conflicts
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: task-bundle-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    # The installation token lasts an hour; repositories not reached report not_started.
+    timeout-minutes: 60
+    env:
+      # Generated publication and the operator's earlier syncs, not local patches.
+      SYNC_AUTHORS: task-worker@rsi-index.invalid yfeng42@uw.edu
+      MENTION_EXCLUDE: yichen-f
+      # Maintained by hand, not refreshed: every repository of these Discussions.
+      SKIP_DISCUSSIONS: "154 257"
+    steps:
+      - name: Checkout Skills
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          path: skills
+      - name: Checkout OpenRSI-Index
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: OpenRSI-Foundation/OpenRSI-Index
+          ref: ${{ inputs.index_ref }}
+          persist-credentials: false
+          fetch-depth: 0
+          path: index
+      - name: Install uv
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+        with:
+          enable-cache: false
+      - name: Create task repository token
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_GITHUB_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          permission-contents: ${{ inputs.dry_run && 'read' || 'write' }}
+          permission-pull-requests: ${{ !inputs.dry_run && 'write' || '' }}
+          permission-metadata: read
+      - name: Refresh
+        working-directory: skills
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          REPOSITORIES: ${{ inputs.repositories }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          MERGE: ${{ inputs.merge }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          bot="${APP_SLUG}[bot]"
+          git config --global user.name "$bot"
+          email="$(gh api "/users/$bot" --jq .id)+$bot@users.noreply.github.com"
+          git config --global user.email "$email"
+          git clone -q --bare --filter=blob:none https://github.com/OpenRSI-Foundation/RSI-Harness.git "$RUNNER_TEMP/harness.git"
+          args=(--index ../index --skills . --harness-history "$RUNNER_TEMP/harness.git"
+                --work "$RUNNER_TEMP/work" --report "$RUNNER_TEMP/report.json" --summary "$GITHUB_STEP_SUMMARY"
+                --repositories "$REPOSITORIES" --exclude-prefix x- --exclude-mention "$ACTOR"
+                --sync-author "$email" --time-limit 3000)
+          for email in $SYNC_AUTHORS; do args+=(--sync-author "$email"); done
+          for login in $MENTION_EXCLUDE; do args+=(--exclude-mention "$login"); done
+          for number in $SKIP_DISCUSSIONS; do args+=(--exclude-discussion "$number"); done
+          if [ "$DRY_RUN" != true ]; then args+=(--apply); fi
+          if [ "$MERGE" = true ]; then args+=(--merge); fi
+          uv run --python 3.12 python -m automation.bundle_refresh "${args[@]}"

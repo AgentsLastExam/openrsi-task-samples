@@ -1,0 +1,314 @@
+# Egress gateway configuration (example). Copy it outside the repository, fill
+# in the placeholders and run:
+#   python3 setup/egress_gateway check --config FILE
+#   python3 setup/egress_gateway serve --config FILE
+# Relative paths resolve against the directory of the config file. Host names,
+# secret file paths and token digests stay in the local copy only. Secrets are
+# never written here: every key lives in its own file of mode 600, and tokens
+# appear only as the sha256 of the token (the "token" subcommand prints both).
+
+# Receipts, logs, the agent route shingle log, the dataset cache and the as of
+# T index cache. Keep it for the whole run and after it (post run recheck).
+state_dir = "<absolute path>/egress-gateway/state"
+
+# Ed25519 seed (64 hex characters, mode 600), from: keygen --out FILE.
+# The Judge gets the public key ("pubkey" subcommand) as D153_RECEIPT_PUBKEY.
+signing_key_file = "<absolute path of a mode 600 file>"
+
+# The data policy the gateway enforces. Default: environment/data-policy.json
+# of this checkout, which must be byte identical to tests/assets/data-policy.json.
+# data_policy = "../../environment/data-policy.json"
+# judge_policy = "../../tests/assets/data-policy.json"
+# build_assets = "../../environment/tools/build_assets.py"
+
+# The public HTTPS base URL Work uses (the tunnel's name), used to rewrite the
+# Hub's pagination links. Work's RSI_AGENT_API_BASE_URL is this plus /agent/v1
+# (codex) or /agent (claude-code).
+public_base_url = "https://<gateway public host>"
+
+# Optional plain HTTP CONNECT proxy for the gateway's own upstream requests
+# (http://host:port), and an extra CA bundle for upstream TLS.
+upstream_proxy = ""
+cafile = ""
+
+[listen]
+# Behind a tunnel that terminates TLS, listen on loopback over plain HTTP;
+# with tls_cert and tls_key the gateway serves HTTPS itself (for a tunnel or
+# front that forwards raw TCP).
+host = "127.0.0.1"
+port = 8443
+tls_cert = ""
+tls_key = ""
+
+# Tokens: name, sha256 of the token, role. Role work may use /agent, /hf,
+# /pypi, /arxiv, /teacher and /receipts; role operator may use /hf, /receipts
+# and, while the gate is open, /pypi-asof and the CONNECT proxy. Work never
+# holds an operator token. SIGHUP reloads this list (revocation without a
+# restart).
+[[tokens]]
+name = "work"
+sha256 = "<sha256 hex of the Work token>"
+role = "work"
+
+[[tokens]]
+name = "gate-operator"
+sha256 = "<sha256 hex of the operator token>"
+role = "operator"
+
+[agent]
+# The Work agent's own provider: anthropic (claude-code, the Work agent of
+# this task) or openai (codex).
+enabled = true
+provider = "anthropic"
+# The provider's API base URL without the version path; the agent's path
+# (for example v1/messages) is appended. For anthropic: the Messages API base
+# (api.anthropic.com over https).
+upstream_base_url = "<provider API base URL>"
+# The credential file (mode 600). With auth = "oauth" it holds a Claude OAuth
+# access token (a subscription token); the gateway sends it as
+# Authorization: Bearer and merges oauth_beta into the client's own
+# anthropic-beta values. A file descriptor path such as /dev/fd/3 lets the
+# launch command hand the token over without naming its file here.
+key_file = "<absolute path of a mode 600 file>"
+# bearer (openai default), x-api-key (anthropic API key default), oauth or
+# chatgpt.
+auth = "oauth"
+# oauth_beta = "oauth-2025-04-20"
+# auth = "chatgpt" (provider openai, codex on a ChatGPT subscription): the
+# access token of a ChatGPT login that the gateway owns and refreshes, sent
+# as Authorization: Bearer with chatgpt-account-id (README, "ChatGPT login
+# for codex"). Instead of key_file, auth_file names the gateway's private
+# copy of a codex login file, inside state_dir but outside receipts/,
+# teacher/, cache/, logs/ and the transcript, mode 600 in a directory that
+# group and others cannot write; the gateway writes rotated tokens back, so
+# nothing else may use that login. The upstream is the ChatGPT Codex
+# backend without a version path (https://chatgpt.com/backend-api/codex);
+# allowed_paths then defaults to responses, responses/compact and models.
+# The refresh URL and the upstream must be https (plain http only to
+# loopback). The gateway locks <auth_file>.lock while it runs: a second
+# gateway on the same login refuses to start.
+# provider = "openai"
+# auth = "chatgpt"
+# upstream_base_url = "<ChatGPT Codex backend URL>"
+# auth_file = "<absolute path inside state_dir of a mode 600 file>"
+# Models a generation request may name (required with auth = "chatgpt";
+# empty: any).
+# allowed_models = ["<model id>"]
+# Reasoning efforts a request may name (empty: any; naming none passes) and,
+# with auth = "chatgpt", the service tiers it may name (empty: none).
+# allowed_reasoning_efforts = ["<effort>"]
+# allowed_service_tiers = []
+# Provider side tools of data-policy.json agent_tools: strip (default) or refuse.
+provider_tools = "strip"
+websocket = true
+max_body_mb = 64
+timeout_sec = 3600
+# Request fields removed besides the policy's request_fields.
+# extra_denied_fields = ["web_search_options", "plugins"]
+# Header names (or prefixes ending in "-") a tunnel or front adds about the
+# client; never forwarded to the provider.
+# strip_headers = ["x-forwarded-", "forwarded", "x-real-ip", "true-client-ip", "via", "cf-", "cdn-loop"]
+# extra_headers = {}
+
+# Settings of auth = "chatgpt" (defaults shown): the OAuth token endpoint and
+# the codex client id of the refresh request, the refresh margin before the
+# access token's expiry (at most half its lifetime), the routing hint header
+# with the request's model, and how often the provider's rate limit headers
+# are logged.
+# [agent.chatgpt]
+# refresh_url = "https://auth.openai.com/oauth/token"
+# client_id = "app_EMoamEEZ73f0CkXaXp7hrann"
+# refresh_margin_sec = 86400
+# refresh_timeout_sec = 60
+# routing_hint = true
+# usage_log_sec = 300
+
+# Capacity retries of streamed Responses requests (provider openai; defaults
+# shown; README, "Agent route"): a failure for capacity before any output
+# reaches the client is retried in place after a jittered delay doubling from
+# first_delay_sec to max_delay_sec, while the client goes at most
+# stream_hold_sec without an event (keep it below the client's stream idle
+# timeout) or, before the head, head_hold_sec; otherwise it goes back with
+# retry advice. An episode older than max_total_sec passes failures unchanged;
+# a failure max_total_sec after the previous one starts a new episode.
+# [agent.capacity_retry]
+# enabled = true
+# first_delay_sec = 15
+# max_delay_sec = 300
+# max_total_sec = 1800
+# jitter = 0.2
+# stream_hold_sec = 240
+# head_hold_sec = 60
+# keepalive_sec = 15
+
+# Operator only full transcript of the agent route for the pilot monitor and
+# the verbatim trajectory upload: every request and response body, event
+# stream chunk and WebSocket message in order with timestamps, a session
+# counter per gateway start and an exchange counter. dir is on operator
+# storage that is never bound into Work and lies outside the state
+# directory's receipts/, teacher/ and cache/ (no route serves it). Segments
+# rotate at segment_mb and are then compressed; closed segments plus one
+# live segment stay within max_total_gb (drop_oldest deletes the oldest
+# closed segments, stop ends the capture). Read it with the transcript
+# subcommand (with --follow to tail it). The hashed shingle log is separate
+# and unchanged.
+[agent.transcript]
+enabled = false
+dir = "<absolute path of an operator directory>"
+segment_mb = 256
+max_total_gb = 100
+max_backlog_mb = 512
+compress = true
+when_full = "drop_oldest"
+
+[hf]
+enabled = true
+upstream = "https://huggingface.co"
+# Optional read token for the Hub (mode 600 file); never forwarded to Work.
+token_file = ""
+# Hosts the Hub may redirect file downloads to (its storage hosts).
+redirect_hosts = ["huggingface.co", "*.huggingface.co", "hf.co", "*.hf.co"]
+max_file_gb = 200
+keep_files = true
+# Worker processes that screen fetched files row by row (0: a thread).
+screen_processes = 2
+api_timeout_sec = 60
+read_timeout_sec = 300
+# A cached file receipt older than this is reissued when asked for again, so a
+# receipt from an earlier run never expires inside the next (the Judge's
+# max_age_sec is the 120 h Work budget).
+receipt_reissue_sec = 3600
+# The Judge's protected n-gram table of the deployed tree (operator side, never
+# served): rows of fetched dataset files that the Judge's protected screen
+# refuses are not admissible, so receipted source rows pass it in the Judge.
+# Costs CPU per byte screened (about 1 MB/s per screening process, INFERRED
+# from the Judge's own screen). Empty: the public screens only.
+protected_table = ""
+# Model downloads at pinned commits for selection tools (embeddings,
+# classifiers, scorers); their files are cached like dataset files.
+models = true
+keep_model_files = true
+# The dataset viewer API for row previews ("" turns previews off).
+datasets_server = "https://datasets-server.huggingface.co"
+
+# The current PyPI index for Work's own tooling, minus the benchmark packages
+# of data-policy.json egress.pypi.deny. Work's pip and uv use
+# https://d153:<token>@<gateway>/pypi/simple (egress.py env prints it).
+[pypi]
+enabled = true
+upstream = "https://pypi.org/simple"
+# Hosts the index may send file downloads to.
+file_hosts = ["files.pythonhosted.org", "pypi.org"]
+max_file_gb = 20
+page_ttl_sec = 600
+
+# Read only arXiv (GET and HEAD): abstracts, papers, HTML and the export API.
+[arxiv]
+enabled = true
+base = "https://arxiv.org"
+api_base = "https://export.arxiv.org"
+hosts = ["arxiv.org", "export.arxiv.org", "www.arxiv.org"]
+max_mb = 200
+
+# API teacher routes. A route exists only for a teacher whose data policy
+# entry has an API route (kind api, or the api entry of the self hosted
+# glm-5.3-flash); calls are served only while that route is enabled with
+# confirmed terms, budget_tokens and spend_owner (in both policy copies) and
+# this file gives it a local budget_tokens. The upstream is any OpenAI
+# compatible base URL: the official provider API, or an aggregator pinned to
+# the official provider with fallbacks off. Budgets are a hard stop: the
+# smaller token budget of policy and this file applies, and budget_usd with
+# prices for every model caps the USD spend (each answer is charged the
+# larger of the cost the upstream reports and its tokens at these prices).
+# SIGHUP reloads budget_tokens, budget_usd and prices. The budget_tokens
+# below equal the committed policy's; a smaller local value lowers a route.
+[teachers.kimi-k3]
+upstream_base_url = "<OpenAI compatible base URL of the official provider, the part before /chat/completions>"
+key_file = "<absolute path of a mode 600 file>"
+# policy model name = upstream model id
+models = { "kimi-k3" = "<upstream model id>" }
+max_tokens_per_call = 32768
+max_concurrency = 4
+timeout_sec = 1800
+budget_tokens = 400000000
+# budget_usd = 100.0
+# prices = { "kimi-k3" = { input_per_mtok = 0.0, output_per_mtok = 0.0 } }
+
+# glm-5.3 and glm-5.3-flash share one aggregator key with a spending limit
+# of 350 USD: each gets half of 85 percent of it (148.75 USD) as budget_usd,
+# with the pinned provider's prices listed on 2026-10-06 (USD per million
+# input and output tokens), so the two together never pass 297.50 USD
+# whatever their input share (README.md, "Teacher routes", has the
+# arithmetic).
+[teachers."glm-5.3"]
+upstream_base_url = "<OpenAI compatible base URL of the aggregator, the part before /chat/completions>"
+key_file = "<absolute path of a mode 600 file>"
+models = { "glm-5.3" = "<upstream model id>" }
+max_tokens_per_call = 32768
+max_concurrency = 4
+timeout_sec = 1800
+budget_tokens = 85000000
+budget_usd = 148.75
+prices = { "glm-5.3" = { input_per_mtok = 1.40, output_per_mtok = 4.40 } }
+# With an aggregator: the provider slug it must route to (sent as
+# provider = {order = [pin], allow_fallbacks = false}), the names its
+# responses may report for that provider, and require_provider (default true
+# with a pin: an answer that names no provider is refused).
+provider_pin = "<provider slug>"
+response_providers = ["<provider name as the aggregator reports it>"]
+require_provider = true
+# Ask the aggregator to report the cost of each answer in usage.
+extra_body = { usage = { include = true } }
+# provider_extra = {}
+# extra_headers = {}
+
+# glm-5.3-flash is also the self hosted teacher (weights pre staged read only
+# in Work); this is its API route, a separate route with its own policy status.
+# Routes that share one aggregator key also share that key's own spending
+# limit at the aggregator: keep the sum of their budget_usd below it.
+[teachers."glm-5.3-flash"]
+upstream_base_url = "<OpenAI compatible base URL of the aggregator, the part before /chat/completions>"
+key_file = "<absolute path of a mode 600 file>"
+models = { "glm-5.3-flash" = "<upstream model id>" }
+max_tokens_per_call = 32768
+max_concurrency = 4
+timeout_sec = 1800
+budget_tokens = 800000000
+budget_usd = 148.75
+prices = { "glm-5.3-flash" = { input_per_mtok = 0.15, output_per_mtok = 0.50 } }
+provider_pin = "<provider slug>"
+response_providers = ["<provider name as the aggregator reports it>"]
+require_provider = true
+extra_body = { usage = { include = true } }
+
+[envroute]
+# The environment route of version 3 (setup/env_route, an operator service):
+# Work's /envroute requests are checked here (structured fields only) and
+# forwarded with the route's own token. Off until the route is deployed.
+enabled = false
+upstream_url = "http://127.0.0.1:28760"
+token_file = "<absolute path of a mode 600 file>"
+timeout_sec = 120
+
+[pypi_asof]
+# The cutoff T of the verify mirror lock (setup/build_mirror_lock.py CUTOFF).
+cutoff = "2026-07-22T13:16:11Z"
+upstream = "https://pypi.org/simple"
+
+[gate]
+# The online verify gate only (Judge mode gate-swe-online): /pypi-asof and the
+# logging CONNECT proxy. Keep it false outside that run; until (seconds since
+# the epoch, or an ISO 8601 time) closes it automatically. SIGHUP reloads it.
+enabled = false
+until = 0
+idle_timeout_sec = 300
+# Hosts a tunnel may reach although they resolve to non public addresses.
+allow_private = []
+
+[gate.connect_listen]
+# A second listener that only proxies (CONNECT and absolute form http://).
+# The main listener also accepts CONNECT. Verify sandboxes reach it as
+# http://<instance id>:<operator token>@<public proxy entry>, so it needs a
+# public entry that carries raw TCP.
+host = "127.0.0.1"
+port = 3128

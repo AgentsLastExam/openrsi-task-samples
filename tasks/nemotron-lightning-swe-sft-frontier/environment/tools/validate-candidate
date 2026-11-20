@@ -1,0 +1,4 @@
+#!/bin/bash
+set -euo pipefail
+exec /opt/venvs/data/bin/python -I /opt/task-tools/candidate.py "$@"
+

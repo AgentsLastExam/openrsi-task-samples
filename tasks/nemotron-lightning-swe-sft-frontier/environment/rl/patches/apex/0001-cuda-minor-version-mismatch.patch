@@ -1,0 +1,15 @@
+diff --git a/setup.py b/setup.py
+index c4f2fa318c97fdf5ac7f1a0066d19878393dc614..ad125aeb3d68f4a349cf0a46575bf5df1743eac5 100644
+--- a/setup.py
++++ b/setup.py
+@@ -81,7 +81,9 @@ def check_cuda_torch_binary_vs_bare_metal(cuda_dir):
+     print("\nCompiling cuda extensions with")
+     print(raw_output + "from " + cuda_dir + "/bin\n")
+ 
+-    if (bare_metal_version != torch_binary_version):
++    # d153: refuse only another major version, as torch.utils.cpp_extension does (it warns on
++    # another minor one): the Work CUDA toolkit 13.3 builds for torch's CUDA 13.0
++    if bare_metal_version.major != torch_binary_version.major:
+         raise RuntimeError(
+             "Cuda extensions are being compiled with a version of Cuda that does "
+             "not match the version used to compile Pytorch binaries.  "

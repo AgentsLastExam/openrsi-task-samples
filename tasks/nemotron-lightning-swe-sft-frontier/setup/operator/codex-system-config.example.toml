@@ -1,0 +1,32 @@
+# Codex system config for a Codex arm behind the gateway (setup/operator/README.md, "Codex behind the gateway").
+#
+# Portable example, not a site configuration: replace <gateway> with the host of the gateway's current agent
+# route (base_url must equal RSI_AGENT_API_BASE_URL), keep the file outside the repository and bind it read only
+# at the FILE target /etc/codex/config.toml through the profile's work_binds (never the /etc/codex directory:
+# the harness binds its Stop hook at /etc/codex/hooks.json first). No secret here: Codex reads the gateway's per
+# run Work token from OPENAI_API_KEY, which the harness sets from RSI_AGENT_API_KEY.
+#
+# The bundled harness (ede1e7c) launches Codex with -c model_provider=rsi_proxy and sets that provider's name,
+# base_url, env_key and wire_api with -c (src/rsi_loop/harness/agent/codex.py _PROVIDER_FLAGS). A command line -c
+# overrides every config file, so the provider's other settings belong to the table named rsi_proxy below; a
+# provider of another name would be ignored. The four keys the launch sets are repeated here with the same values.
+model_provider = "rsi_proxy"
+
+[model_providers.rsi_proxy]
+name = "rsi_proxy"
+base_url = "https://<gateway>/agent"
+env_key = "OPENAI_API_KEY"
+wire_api = "responses"
+# Codex 0.162.1 clamps both retry counts to 100 (backoff 0.2 s x 2^(n-1) with jitter).
+request_max_retries = 100
+stream_max_retries = 100
+# The backend sends keep-alive comments while it reasons; 30 minutes covers long turns.
+stream_idle_timeout_ms = 1800000
+# HTTP server sent events, the transport of the gateway's long live checks.
+supports_websockets = false
+
+# No startup connections to other hosts.
+[features]
+plugins = false
+remote_plugin = false
+apps = false

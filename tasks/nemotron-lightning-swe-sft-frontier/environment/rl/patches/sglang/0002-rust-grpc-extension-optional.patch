@@ -1,0 +1,14 @@
+diff --git a/python/pyproject.toml b/python/pyproject.toml
+index 9c8786d91e47728715b96a5b9cf353a7746ed753..931eafcbb7b56e76fb1be7efb489ba714af0ffa8 100755
+--- a/python/pyproject.toml
++++ b/python/pyproject.toml
+@@ -219,6 +219,9 @@ fallback_version = "0.0.0.dev0"
+ target = "sglang.srt.grpc._core"
+ path = "../rust/sglang-grpc/Cargo.toml"
+ binding = "PyO3"
++# d153: optional, so setuptools-rust skips this extension in an image without a Rust
++# toolchain; no module of SGLang 77bf840 imports sglang.srt.grpc._core.
++optional = true
+ 
+ [tool.kernels.dependencies]
+ "kernels-community/sgl-flash-attn3" = 1

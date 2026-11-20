@@ -1,0 +1,116 @@
+# d153 cluster profile template (rsi-harness run --cluster PROFILE).
+#
+# Portable example, not a site configuration: every path below /srv/site and
+# every SITE_* value is a placeholder. Copy this file outside the repository,
+# fill in the site's partition, account, binaries, storage and node values,
+# and keep it with the operator's other local files (setup/operator/README.md).
+#
+# Shape: one Slurm job on one exclusive node with 8 GPUs (single node; the
+# Judge needs the broker socket, which a multi node run does not reach). The
+# run job's wall time is agent + verifier + walltime_margin_seconds from
+# task.toml: 432000 + 171900 + 900 = 604800 s (168 h, --time=10080 minutes),
+# exactly the limit of a QOS that allows 7 days; "long" names it here. The
+# 171900 s round timeout is the largest that keeps the job within it
+# (task.toml states the arithmetic). A pilot rung's copy keeps qos = "long":
+# its --timeout lowers the agent part only, for P1
+# 72000 + 171900 + 900 = 244800 s (68 h), more than a 1 day QOS allows.
+name = "d153-slurm"
+adapter = "slurm"
+owner = "${USER}"
+
+[scheduler]
+kind = "slurm"
+# A site whose GPU nodes declare no temporary disk to Slurm (sinfo -o %d
+# prints 0) refuses the --tmp=<storage_mb>M that the harness puts on the run
+# job: name setup/operator/sbatch-drop-tmp here instead, by its absolute path
+# (setup/operator/README.md, "Profile").
+submit_binary = "sbatch"
+status_binary = "squeue"
+accounting_binary = "sacct"
+control_binary = "scontrol"
+cancel_binary = "scancel"
+remote_binary = "srun"
+remote_host_flag = "--nodelist"
+partition = "SITE_GPU_PARTITION"
+account = "SITE_ACCOUNT"
+qos = "long"
+exclusive = true
+poll_seconds = 10.0
+
+[storage]
+run_root = "/srv/site/d153/runs"
+# The harness looks for <image_cache>/<key>.sif and its <key>.sif.sha256
+# sidecar (key: the cache schema and the content digest of environment/);
+# a valid pair is used as is and no build job is submitted. On a site
+# without podman, build the SIF with Apptainer and place it here first
+# (setup/operator/README.md, "Task image (SIF)"); the dry run prints the
+# path and whether the cache hits.
+image_cache = "/srv/site/d153/images"
+logs_root = "/srv/site/d153/logs"
+hf_home = "/srv/site/d153/cache/huggingface"
+hf_datasets_cache = "/srv/site/d153/cache/datasets"
+
+# The harness's own image build job (podman, then apptainer), submitted only
+# when the image cache misses. The profile loader requires this section; on
+# a site without podman keep it as a placeholder and never run with a cache
+# miss.
+[builder]
+binary = "/usr/bin/podman"
+cpu_slots = 64
+memory_mb = 524288
+# HH:MM for the image build job (the task allows 43200 s).
+walltime = "12:00"
+temp_root = "/tmp"
+min_tmp_mb = 71680
+rootless_apt_sandbox = true
+faked_binary = "/usr/bin/faked-sysv"
+fakeroot_library = "/usr/lib/x86_64-linux-gnu/libfakeroot/libfakeroot-sysv.so"
+
+[apptainer]
+# Scoped mounts only: every bind is listed per phase with its target and
+# mode. Also set APPTAINER_NO_MOUNT=bind-paths in the submit shell and leave
+# the legacy bind variables unset, so no administrator bind path reaches
+# Work or the Judge (README.md, "Operator settings").
+mount_policy = "scoped"
+binary = "/usr/bin/apptainer"
+dns_bind = "/etc/resolv.conf"
+extra_binds = []
+# Work: the pre staged GLM-5.3-Flash weights, read only, at the path of
+# data-policy.json models[].staged.path (73 entries; task.toml declares the
+# asset, so the adapter refuses to submit while the directory is not ready).
+# Stub runs add their own read only binds here (the selected candidate of a
+# FINAL, the hold directory of a calibration run); a scored run adds none.
+work_binds = [
+  { source = "/srv/site/d153/teachers/GLM-5.3-Flash", target = "/opt/assets/teachers/GLM-5.3-Flash", read_only = true },
+]
+# Judge: the same weights, read only (preflight hashes every file against the
+# policy's manifest), and the Judge's run record directory, writable. The run
+# record is where the scored round interval reads and appends its events
+# (tests/judge.py, Paths.run_record): create a fresh empty directory for every
+# run (every pilot rung and the official run get their own) and bind it to the
+# Judge only. It must never appear in work_binds. The image holds an empty
+# directory at the target; the Judge accepts the target only as a mount point,
+# so a score round without this bind fails before any evaluation.
+# Version 3: the launch guard directory of task.toml, read only, Judge only
+# (one record per work package WP-v3-2 to WP-v3-7; the adapter refuses to
+# submit while it holds fewer than 6 entries; README.md, "Profile").
+judge_binds = [
+  { source = "/srv/site/d153/teachers/GLM-5.3-Flash", target = "/opt/assets/teachers/GLM-5.3-Flash", read_only = true },
+  { source = "/srv/site/d153/judge-runs/RUN_NAME", target = "/run/d153-judge", read_only = false },
+  { source = "/srv/site/d153/v3-gates", target = "/opt/assets/d153-v3-gates", read_only = true },
+]
+judge_authority_root = "/srv/site/d153/authority"
+build_args = ["--fakeroot"]
+workspace_target = "/workspace"
+temp_root = "/tmp"
+container_python = "/usr/bin/python3"
+rdma_binds = []
+
+[resources]
+min_cpu_slots = 64
+min_memory_mb = 524288
+# Node scratch for Work runs, checkpoints and every Judge round's private
+# files (task.toml storage_mb is the 1 TiB planning value).
+min_runtime_tmp_mb = 1048576
+gpus_per_node = 8
+walltime_margin_seconds = 900

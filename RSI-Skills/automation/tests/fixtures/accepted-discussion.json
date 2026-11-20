@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "dispatch": {
+    "source_repository": "OpenRSI-Foundation/OpenRSI-Index",
+    "discussion_number": 128,
+    "discussion_node_id": "D_kw128",
+    "triggering_comment_node_id": "DC_start"
+  },
+  "viewer_login": "review-bot",
+  "discussion": {
+    "repository_id": "R_public",
+    "repository": "OpenRSI-Foundation/OpenRSI-Index",
+    "repository_name": "OpenRSI-Index",
+    "number": 128,
+    "node_id": "D_kw128",
+    "category_id": "DIC_task",
+    "category_name": "Task Ideas",
+    "title": "Bounded metric task",
+    "body": "PRIVATE_PROPOSAL_SENTINEL: Build a deterministic metric task without executing it.",
+    "url": "https://github.com/OpenRSI-Foundation/OpenRSI-Index/discussions/128",
+    "author_login": "task-author",
+    "author_id": 42
+  },
+  "approval": {
+    "sha256": "36a397cdbfca76f035e0cd98237d2bb18a1e37dc534ffe641cb8e3941cca6780",
+    "decision": "Strong Accept",
+    "review_comment_id": "DC_review"
+  }
+}

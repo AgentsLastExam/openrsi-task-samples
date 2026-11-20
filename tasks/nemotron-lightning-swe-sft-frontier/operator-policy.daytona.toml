@@ -1,0 +1,226 @@
+# Operator policy (--sandbox-policy) for nemotron-lightning-swe-sft-frontier:
+# the one time grant of brokered Daytona environments to Work and to every
+# Judge round of one run (DESIGN_v3 10.2 with the task owner's decisions of
+# 2026-10-05 and 2026-10-06; decision 22: SWE-bench Verified only; version
+# 3 of 2026-10-29 sizes Work for RL beside the environment route, and
+# decision 2 of 2026-10-30 moves every env from E2B to Daytona, see
+# V3_PLAN.md, "Sandboxes on Daytona"). This is the reference copy: put a
+# filled in copy outside the repository, mode 600, and replace the two
+# placeholders below (the Daytona key file and the image gate's public host
+# name). Review it before every run.
+#
+# * Backend daytona only (the cluster has no Docker), on the bundled harness
+#   (ede1e7c), whose Daytona backend needs the harness's `daytona` extra.
+# * queue_timeout "off" (harness pull request 48, the fix of issue 47; the
+#   sandbox operator guide's `queue_timeout`): every create the harness makes
+#   asks for no queue timeout. The organization does not enable queue
+#   timeouts and refuses every create that asks for one with 403 "Queue
+#   timeout is not enabled for this organization" (MEASURED 2026-11-04,
+#   V3_PLAN.md "Sandboxes on Daytona"). "auto", the harness default, would
+#   send that refused request once in every broker process, prove by a read
+#   that nothing landed and then create again without it; "off" skips the
+#   refused request and is the path the live checks of 2026-11-04 measured
+#   with the field left out. It also keeps a run's creates as this reviewed
+#   file says if the owner later enables queue timeouts, which "auto" would
+#   start asking for unseen. Either way an env create that no runner took
+#   within the harness's 180 s is an ordinary failed create, not a typed
+#   capacity refusal, and a template's build sandbox gives up after 30
+#   minutes as a capacity refusal (the guide, VERIFIED at e9fae36). A number
+#   would fail every create here. Change it only with the owner's queue
+#   timeouts enabled and measured.
+#   Every env is a Daytona sandbox of 4 vCPU, 8192 MiB and 10240 MiB of disk:
+#   the reference trial shape (Fargate 4096 CPU units and 8192 MiB) at the
+#   organization's per sandbox ceiling. Daytona clamps every larger request
+#   to 4 vCPU, 8 GiB and 10 GiB silently, with no refusal (VERIFIED,
+#   measured 2026-10-30), so a 20480 MB disk (the E2B design) would run at
+#   10 GiB while the lease and the Judge's capabilities said 20 GiB; the
+#   policy asks exactly the ceiling. Whether the largest SWE-bench Verified
+#   and Terminal-Bench 2.1 images with the d153 runtime layers fit in 10 GiB
+#   is a measurement of WP-v3-7 (INFERRED until then). `nproc` reads 48
+#   inside a 4 vCPU sandbox (VERIFIED 2026-10-30): the cgroup aware CPU
+#   count is a WP-v3-7 gate item (V3_PLAN.md).
+# * Work: network none (Daytona's block all, which holds only while the
+#   organization allows per sandbox network settings; setup/daytona_egress.py
+#   checks it before every launch and refuses the launch when it fails),
+#   pulls only from the operator image gate (Work's one
+#   registry; it refuses the benchmark images and their copies, and in v3
+#   serves the images of the environments the environment route admits), at
+#   most 80 live sandboxes (WORK below; 96 from decision 38 of 2026-10-11 for
+#   P5, 40 from decision 36 for P3, 12 before; task.toml requests the same
+#   80, and the harness takes the task's request when it names one, so both
+#   change together), with containers, CPUs, memory and disk scaled to 80
+#   and 320 running execs (4 per sandbox, as the Judge's 384 for 84; the
+#   harness allows at most 512): with 64 execs for 40 sandboxes the Work
+#   quotas of P3 and P4 logged 2785 to 2953 waits.
+#   During a Judge round the broker freezes Work's sandboxes with signals
+#   (Daytona cannot pause them), so they stay started, keep counting
+#   against the organization's quota and keep billing, while their
+#   lifetimes keep running (one that expires meanwhile is removed); a busy
+#   one makes the submission retryable (409), so the instruction tells the
+#   agent to destroy them before every submission.
+# * Judge: none (SWE-bench Verified agent and verify sandboxes) and public
+#   (the frozen public verify list, the online verify gate and the
+#   Terminal-Bench 2.1 trials); pulls from mirror.gcr.io (the pinned
+#   SWE-bench Verified digests and 87 Terminal-Bench 2.1 digests) and ghcr.io
+#   (the two derived qemu images of decision 8). 84 live sandboxes (JUDGE):
+#   C* 75 concurrent SWE-bench Verified trials, or the Terminal-Bench 2.1
+#   phase's 75 trials at once after them (V3_PLAN.md, WP-v3-5), plus 9 for
+#   teardown overlap and retries.
+# * Terminal-Bench 2.1 runs in every round since V3_PLAN.md WP-v3-5 (all 89
+#   tasks x 5) at the same 4 vCPU, 8192 MiB and 10240 MiB shape with network
+#   public. Daytona pulls a private image only with the registries set up in
+#   the organization, so the derived images must be readable anonymously
+#   (setup/qemu_derive.py records it) or ghcr.io set up in the organization;
+#   WP-v3-7 measures that pull and the round's byte and operation budgets
+#   with the phase on Daytona.
+# * Quota (decisions 2 and 7; the organization's quota is unknown, the
+#   operator asked its owner): frozen Work sandboxes count during a round,
+#   so the live peak is S = WORK + JUDGE + PROBES = 80 + 84 + 4 = 168
+#   sandboxes, 672 vCPU, 1344 GiB of memory and 1680 GiB of disk; the
+#   environment route keeps its 16 in an organization of its own (any key of
+#   an organization can exec into any of its sandboxes), else S is 184.
+#   Size WORK with setup/daytona_quota.py once the quota is known: WORK is
+#   the smallest of Qcpu / 4, Qmem / 8, Qdisk / 10 and Qsandboxes, less
+#   JUDGE and PROBES, and at least 16; a smaller WORK changes this file, task.toml and the
+#   instruction together. No other user of the organization (the operator's
+#   own exp2 runs included) may run beside a d153 run: the ledger based
+#   tools cannot see their sandboxes, and their keys could reach d153's.
+#   At the list prices the operator's run kit records, the peak of 168
+#   costs about 56 USD an hour (INFERRED; the spend needs the owner's
+#   approval before WP-v3-7 closes).
+# * The key. The organization's key of 2026-10-30 could neither delete nor
+#   list sandboxes (VERIFIED 2026-10-30: 403 on delete, an empty listing; a
+#   stop removes an ephemeral sandbox). Its replacement of 2026-11-04 deletes
+#   and lists (MEASURED 2026-11-04 from the operator host: a delete answers
+#   in about 0.24 s and a read finds nothing about 1.5 s later; a listing by
+#   labels finds a new sandbox, about 1.5 s after its create at worst; the
+#   same key file on the cluster login host, compared by hash; the old key
+#   now answers 401). The bundled harness (ede1e7c, since its pull request
+#   40 at b30cbe3) deletes with it, and still keeps the stop path and the run's sandbox
+#   ledger beside the run's lease for a key that may not (a later rotation
+#   could drop delete or list again; its template build sandboxes carry no
+#   labels, so only that ledger names them). setup/daytona_egress.py asserts
+#   the key mode at every launch.
+# * max_env_lifetime_sec 86340 covers the reference 14400 s trial watchdog
+#   and long Work sandboxes; Daytona has no maximum sandbox length (each
+#   sandbox's TTL and auto stop are its env's remaining lifetime plus 60 s).
+# * Exec output: the M1 rig measured at most 1,397 bytes per Terminus 2 pane
+#   capture over the 27 captures of a stub trial (capture_bytes_per_episode
+#   of setup/m1/fixtures/manifest.json). A real model's scrollback grows with
+#   every command (INFERRED), so the design caps stay (16 MiB Work, 64 MiB Judge)
+#   until a measured round on Daytona (the gate rounds of WP-v3-7; the M1
+#   rig and its M2 run on E2B only, setup/m1/README.md) measures real
+#   trials; then each cap becomes 3 x the measured maximum if that is larger.
+# * Per round Judge budgets cover the largest round, a released calibration
+#   segment (1000 SWE-bench Verified trials of about 0.55 GB of uploads
+#   each: the runtime layer, two task layer replays and the package mirror,
+#   INFERRED until M2), and a gate round (2000 verifies). Work's budgets
+#   hold for the whole 120 h Work session (the harness counts them per Work
+#   run, not per round): sized for about 150 dev passes over the 50 mini
+#   instances (two envs and about 0.55 GB of uploads per trial, so about
+#   15000 envs and 4.1 TB) plus self made tasks, well above the design's per
+#   round values, and tripled by decision 38 (60000 envs, 1200 GiB of pulls,
+#   12 TiB of uploads, 768 GiB of downloads, 192 GiB of logs, 48 million
+#   operations) for a full grant of 96 over 120 h; version 3 keeps them for
+#   80 live sandboxes and raises the envs created to 110000 for RL rollouts
+#   (about 80 sandboxes x 6 trials an hour x 120 h is 57600 trials, SWE
+#   trials taking two envs each, INFERRED); the run limits stay above Work
+#   and the largest Judge round together (uploads 16 TiB).
+# * The run limits are cumulative over Work and every Judge round of one
+#   attempt of the run (harness e9fae36: sandbox_envs.py `_charge`, one usage
+#   counter per attempt, VERIFIED; `rsi-harness resume` starts a new attempt
+#   that counts again from zero, and a d153 run is never resumed, so its one
+#   attempt is the whole run, setup/operator/README.md), so
+#   envs created must cover Work plus the sum of the run's rounds: a v3
+#   round creates 150 SWE-bench Verified trials x 2 envs and 445
+#   Terminal-Bench 2.1 trials x at most 2 envs, 1190, about 1500 with
+#   retries (INFERRED); an official run has at most 15 scored rounds (8 h
+#   interval in 120 h) and a pilot fast run about 20 (rounds of about 6 h
+#   or more, INFERRED), so 110000 + 20 x 1500 = 140000. The byte and
+#   operation limits keep v2's margin until a round on Daytona is measured
+#   (the gate rounds of WP-v3-7, not the E2B only M1 rig); WP-v3-7 checks
+#   them against Work plus the sum of a run's measured rounds.
+#
+# Reservation (cluster adapter, unit parent): 658 CPUs, 1346347 MiB, 1679360 MiB of (soft) disk.
+# Recompute with setup/tests/test_policies.py after any change.
+pool_cpus = 768
+pool_memory_mb = 1572864
+
+[environments.host]
+pool_disk_mb = 3932160
+disk_floor_mb = 10240
+disk_hard_floor_mb = 4096
+request_slots_active = 64
+request_slots_queued = 256
+waiters = 1024
+no_new_privileges = true
+backend = "daytona"
+
+[environments.host.daytona]
+api_key_file = "/placeholder/daytona/api-key"
+target = "us"
+template_prefix = "d153"
+queue_timeout = "off"
+
+[environments.work]
+network = ["none"]
+pull = true
+registries = ["image-gate.example.invalid"]
+max_envs_live = 80
+max_envs_created = 110000
+max_services_per_env = 1
+max_containers_live = 80
+max_cpus_live = 320
+max_memory_mb_live = 655360
+max_disk_mb_live = 819200
+cpus_per_container = 4
+memory_mb_per_container = 8192
+pids_per_container = 8192
+disk_mb_per_container = 10240
+max_env_lifetime_sec = 86340
+max_wait_timeout_sec = 900
+max_execs_running = 320
+max_exec_output_bytes = 16777216
+max_jobs_running = 4
+max_pull_mb = 1228800
+max_log_bytes = 206158430208
+max_upload_bytes = 13194139533312
+max_download_bytes = 824633720832
+max_operations = 48000000
+
+[environments.judge]
+network = ["none", "public"]
+pull = true
+# mirror.gcr.io: SWE-bench Verified and Terminal-Bench 2.1; ghcr.io: the two
+# derived Terminal-Bench 2.1 qemu images (V3_PLAN.md, WP-v3-5)
+registries = ["mirror.gcr.io", "ghcr.io"]
+max_envs_live = 84
+max_envs_created = 8000
+max_services_per_env = 1
+max_containers_live = 84
+max_cpus_live = 336
+max_memory_mb_live = 688128
+max_disk_mb_live = 860160
+cpus_per_container = 4
+memory_mb_per_container = 8192
+pids_per_container = 8192
+disk_mb_per_container = 10240
+max_env_lifetime_sec = 86340
+max_wait_timeout_sec = 900
+max_execs_running = 384
+max_exec_output_bytes = 67108864
+max_jobs_running = 4
+max_pull_mb = 409600
+max_log_bytes = 274877906944
+max_upload_bytes = 1099511627776
+max_download_bytes = 68719476736
+max_operations = 8000000
+
+[environments.run_limits]
+max_envs_created = 140000
+max_operations = 170000000
+max_builds = 1
+max_pull_mb = 4096000
+max_upload_bytes = 17592186044416
+max_download_bytes = 1099511627776
+max_log_bytes = 4398046511104

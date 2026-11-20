@@ -1,0 +1,2837 @@
+{
+  "aiohappyeyeballs": {
+    "requires_dist": null,
+    "requires_python": ">=3.9",
+    "version": "2.6.1"
+  },
+  "aiohttp": {
+    "requires_dist": [
+      "aiohappyeyeballs>=2.5.0",
+      "aiosignal>=1.4.0",
+      "async-timeout<6.0,>=4.0; python_version < \"3.11\"",
+      "attrs>=17.3.0",
+      "frozenlist>=1.1.1",
+      "multidict<7.0,>=4.5",
+      "propcache>=0.2.0",
+      "yarl<2.0,>=1.17.0",
+      "aiodns>=3.3.0; extra == \"speedups\"",
+      "Brotli>=1.2; platform_python_implementation == \"CPython\" and extra == \"speedups\"",
+      "brotlicffi>=1.2; platform_python_implementation != \"CPython\" and extra == \"speedups\"",
+      "backports.zstd; (platform_python_implementation == \"CPython\" and python_version < \"3.14\") and extra == \"speedups\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "3.13.3"
+  },
+  "aiosignal": {
+    "requires_dist": [
+      "frozenlist>=1.1.0",
+      "typing-extensions>=4.2; python_version < \"3.13\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "1.4.0"
+  },
+  "annotated-doc": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "0.0.4"
+  },
+  "annotated-types": {
+    "requires_dist": [
+      "typing-extensions>=4.0.0; python_version < \"3.9\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "0.7.0"
+  },
+  "anthropic": {
+    "requires_dist": [
+      "anyio<5,>=3.5.0",
+      "distro<2,>=1.7.0",
+      "docstring-parser<1,>=0.15",
+      "httpx<1,>=0.25.0",
+      "jiter<1,>=0.4.0",
+      "pydantic<3,>=1.9.0",
+      "sniffio",
+      "typing-extensions<5,>=4.14",
+      "aiohttp; extra == \"aiohttp\"",
+      "httpx-aiohttp>=0.1.9; extra == \"aiohttp\"",
+      "boto3>=1.28.57; extra == \"aws\"",
+      "botocore>=1.31.57; extra == \"aws\"",
+      "boto3>=1.28.57; extra == \"bedrock\"",
+      "botocore>=1.31.57; extra == \"bedrock\"",
+      "mcp>=1.0; python_version >= \"3.10\" and extra == \"mcp\"",
+      "google-auth[requests]<3,>=2; extra == \"vertex\"",
+      "standardwebhooks<2,>=1.0.1; extra == \"webhooks\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "0.112.0"
+  },
+  "anyio": {
+    "requires_dist": [
+      "exceptiongroup>=1.0.2; python_version < \"3.11\"",
+      "idna>=2.8",
+      "typing_extensions>=4.5; python_version < \"3.13\"",
+      "trio>=0.32.0; extra == \"trio\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "4.14.1"
+  },
+  "apache-tvm-ffi": {
+    "requires_dist": [
+      "typing-extensions>=4.5",
+      "ninja; extra == \"cpp\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "0.1.11"
+  },
+  "astor": {
+    "requires_dist": null,
+    "requires_python": "!=3.0.*,!=3.1.*,!=3.2.*,!=3.3.*,>=2.7",
+    "version": "0.8.1"
+  },
+  "attrs": {
+    "requires_dist": [
+      "importlib-metadata; python_version < \"3.8\"",
+      "cloudpickle; platform_python_implementation == \"CPython\" and extra == \"benchmark\"",
+      "hypothesis; extra == \"benchmark\"",
+      "mypy>=1.11.1; (platform_python_implementation == \"CPython\" and python_version >= \"3.9\") and extra == \"benchmark\"",
+      "pympler; extra == \"benchmark\"",
+      "pytest-codspeed; extra == \"benchmark\"",
+      "pytest-mypy-plugins; (platform_python_implementation == \"CPython\" and python_version >= \"3.9\" and python_version < \"3.13\") and extra == \"benchmark\"",
+      "pytest-xdist[psutil]; extra == \"benchmark\"",
+      "pytest>=4.3.0; extra == \"benchmark\"",
+      "cloudpickle; platform_python_implementation == \"CPython\" and extra == \"cov\"",
+      "coverage[toml]>=5.3; extra == \"cov\"",
+      "hypothesis; extra == \"cov\"",
+      "mypy>=1.11.1; (platform_python_implementation == \"CPython\" and python_version >= \"3.9\") and extra == \"cov\"",
+      "pympler; extra == \"cov\"",
+      "pytest-mypy-plugins; (platform_python_implementation == \"CPython\" and python_version >= \"3.9\" and python_version < \"3.13\") and extra == \"cov\"",
+      "pytest-xdist[psutil]; extra == \"cov\"",
+      "pytest>=4.3.0; extra == \"cov\"",
+      "cloudpickle; platform_python_implementation == \"CPython\" and extra == \"dev\"",
+      "hypothesis; extra == \"dev\"",
+      "mypy>=1.11.1; (platform_python_implementation == \"CPython\" and python_version >= \"3.9\") and extra == \"dev\"",
+      "pre-commit; extra == \"dev\"",
+      "pympler; extra == \"dev\"",
+      "pytest-mypy-plugins; (platform_python_implementation == \"CPython\" and python_version >= \"3.9\" and python_version < \"3.13\") and extra == \"dev\"",
+      "pytest-xdist[psutil]; extra == \"dev\"",
+      "pytest>=4.3.0; extra == \"dev\"",
+      "cogapp; extra == \"docs\"",
+      "furo; extra == \"docs\"",
+      "myst-parser; extra == \"docs\"",
+      "sphinx; extra == \"docs\"",
+      "sphinx-notfound-page; extra == \"docs\"",
+      "sphinxcontrib-towncrier; extra == \"docs\"",
+      "towncrier<24.7; extra == \"docs\"",
+      "cloudpickle; platform_python_implementation == \"CPython\" and extra == \"tests\"",
+      "hypothesis; extra == \"tests\"",
+      "mypy>=1.11.1; (platform_python_implementation == \"CPython\" and python_version >= \"3.9\") and extra == \"tests\"",
+      "pympler; extra == \"tests\"",
+      "pytest-mypy-plugins; (platform_python_implementation == \"CPython\" and python_version >= \"3.9\" and python_version < \"3.13\") and extra == \"tests\"",
+      "pytest-xdist[psutil]; extra == \"tests\"",
+      "pytest>=4.3.0; extra == \"tests\"",
+      "mypy>=1.11.1; (platform_python_implementation == \"CPython\" and python_version >= \"3.9\") and extra == \"tests-mypy\"",
+      "pytest-mypy-plugins; (platform_python_implementation == \"CPython\" and python_version >= \"3.9\" and python_version < \"3.13\") and extra == \"tests-mypy\""
+    ],
+    "requires_python": ">=3.7",
+    "version": "24.2.0"
+  },
+  "blake3": {
+    "requires_dist": [
+      "typing-extensions>=4.6.0; python_full_version < \"3.12\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "1.0.9"
+  },
+  "cachetools": {
+    "requires_dist": null,
+    "requires_python": ">=3.7",
+    "version": "5.5.2"
+  },
+  "cbor2": {
+    "requires_dist": null,
+    "requires_python": ">=3.10",
+    "version": "6.1.2"
+  },
+  "certifi": {
+    "requires_dist": null,
+    "requires_python": ">=3.6",
+    "version": "2024.8.30"
+  },
+  "cffi": {
+    "requires_dist": [
+      "pycparser; implementation_name != \"PyPy\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "2.0.0"
+  },
+  "charset-normalizer": {
+    "requires_dist": null,
+    "requires_python": ">=3.7.0",
+    "version": "3.4.0"
+  },
+  "click": {
+    "requires_dist": [
+      "colorama; platform_system == \"Windows\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "8.4.2"
+  },
+  "cloudpickle": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "3.1.2"
+  },
+  "compressed-tensors": {
+    "requires_dist": [
+      "torch>=2.10.0",
+      "transformers>=4.45.0",
+      "pydantic>=2.0",
+      "loguru",
+      "black==22.12.0; extra == \"dev\"",
+      "isort==5.8.0; extra == \"dev\"",
+      "wheel>=0.36.2; extra == \"dev\"",
+      "flake8>=3.8.3; extra == \"dev\"",
+      "pytest>=6.0.0; extra == \"dev\"",
+      "nbconvert>=7.16.3; extra == \"dev\"",
+      "accelerate; extra == \"dev\"",
+      "accelerate; extra == \"accelerate\""
+    ],
+    "requires_python": null,
+    "version": "0.17.0"
+  },
+  "cryptography": {
+    "requires_dist": [
+      "cffi>=1.14; python_full_version == \"3.8.*\" and platform_python_implementation != \"PyPy\"",
+      "cffi>=2.0.0; python_full_version >= \"3.9\" and platform_python_implementation != \"PyPy\"",
+      "typing-extensions>=4.13.2; python_full_version < \"3.11\"",
+      "bcrypt>=3.1.5; extra == \"ssh\"",
+      "nox[uv]>=2024.4.15; extra == \"nox\"",
+      "cryptography-vectors==46.0.5; extra == \"test\"",
+      "pytest>=7.4.0; extra == \"test\"",
+      "pytest-benchmark>=4.0; extra == \"test\"",
+      "pytest-cov>=2.10.1; extra == \"test\"",
+      "pytest-xdist>=3.5.0; extra == \"test\"",
+      "pretend>=0.7; extra == \"test\"",
+      "certifi>=2024; extra == \"test\"",
+      "pytest-randomly; extra == \"test-randomorder\"",
+      "sphinx>=5.3.0; extra == \"docs\"",
+      "sphinx-rtd-theme>=3.0.0; extra == \"docs\"",
+      "sphinx-inline-tabs; extra == \"docs\"",
+      "pyenchant>=3; extra == \"docstest\"",
+      "readme-renderer>=30.0; extra == \"docstest\"",
+      "sphinxcontrib-spelling>=7.3.1; extra == \"docstest\"",
+      "build>=1.0.0; extra == \"sdist\"",
+      "ruff>=0.11.11; extra == \"pep8test\"",
+      "mypy>=1.14; extra == \"pep8test\"",
+      "check-sdist; extra == \"pep8test\"",
+      "click>=8.0.1; extra == \"pep8test\""
+    ],
+    "requires_python": "!=3.9.0,!=3.9.1,>=3.8",
+    "version": "46.0.5"
+  },
+  "cuda-bindings": {
+    "requires_dist": [
+      "cuda-pathfinder~=1.1",
+      "cuda-toolkit[nvjitlink,nvrtc,nvvm]==13.*; extra == \"all\"",
+      "cuda-toolkit[cufile]==13.*; sys_platform == \"linux\" and extra == \"all\""
+    ],
+    "requires_python": null,
+    "version": "13.0.3"
+  },
+  "cuda-core": {
+    "requires_dist": [
+      "cuda-pathfinder>=1.4.2",
+      "numpy",
+      "backports.strenum; python_version < \"3.11\"",
+      "cuda-bindings[all]==12.*; extra == \"cu12\"",
+      "cuda-toolkit==12.*; extra == \"cu12\"",
+      "cuda-bindings[all]==13.*; extra == \"cu13\"",
+      "cuda-toolkit==13.*; extra == \"cu13\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "1.2.1"
+  },
+  "cuda-pathfinder": {
+    "requires_dist": null,
+    "requires_python": ">=3.10",
+    "version": "1.5.4"
+  },
+  "cuda-python": {
+    "requires_dist": [
+      "cuda-bindings~=13.0.3",
+      "cuda-pathfinder~=1.1",
+      "cuda-bindings[all]~=13.0.3; extra == \"all\""
+    ],
+    "requires_python": null,
+    "version": "13.0.3"
+  },
+  "cuda-tile": {
+    "requires_dist": [
+      "typing-extensions",
+      "cuda-toolkit[nvcc,nvvm,tileiras]<13.5,>=13.2; extra == \"tileiras\""
+    ],
+    "requires_python": "<3.15,>=3.10",
+    "version": "1.6.0"
+  },
+  "cuda-toolkit": {
+    "requires_dist": [
+      "nvidia-cublas==13.1.1.3.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-cccl==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-crt==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-culibos==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-cupti==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-cuxxfilt==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-nvcc==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-nvrtc==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-opencl==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-profiler-api==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-runtime==13.0.96.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-sanitizer-api==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cufft==12.0.0.61.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cufile==1.15.1.6.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-curand==10.4.0.35.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cusolver==12.0.4.66.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cusparse==12.6.3.3.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-npp==13.0.1.2.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-nvfatbin==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-nvjitlink<14,>=13.0.88; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-nvjpeg==13.0.1.86.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-nvml-dev==13.0.87.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-nvptxcompiler==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-nvtx==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-nvvm==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"all\"",
+      "nvidia-cuda-cccl==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cccl\"",
+      "nvidia-cuda-crt==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"crt\"",
+      "nvidia-cublas==13.1.1.3.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cublas\"",
+      "nvidia-cuda-nvrtc==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cublas\"",
+      "nvidia-cuda-runtime==13.0.96.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cudart\"",
+      "nvidia-cufft==12.0.0.61.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cufft\"",
+      "nvidia-nvjitlink<14,>=13.0.88; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cufft\"",
+      "nvidia-cufile==1.15.1.6.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\") and extra == \"cufile\"",
+      "nvidia-cuda-culibos==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\") and extra == \"culibos\"",
+      "nvidia-cuda-cupti==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cupti\"",
+      "nvidia-curand==10.4.0.35.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"curand\"",
+      "nvidia-cublas==13.1.1.3.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cusolver\"",
+      "nvidia-cusolver==12.0.4.66.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cusolver\"",
+      "nvidia-cusparse==12.6.3.3.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cusolver\"",
+      "nvidia-nvjitlink<14,>=13.0.88; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cusolver\"",
+      "nvidia-cusparse==12.6.3.3.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cusparse\"",
+      "nvidia-nvjitlink<14,>=13.0.88; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cusparse\"",
+      "nvidia-cuda-cuxxfilt==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"cuxxfilt\"",
+      "nvidia-npp==13.0.1.2.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"npp\"",
+      "nvidia-cuda-crt==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvcc\"",
+      "nvidia-cuda-nvcc==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvcc\"",
+      "nvidia-cuda-runtime==13.0.96.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvcc\"",
+      "nvidia-nvvm==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvcc\"",
+      "nvidia-nvfatbin==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvfatbin\"",
+      "nvidia-nvjitlink<14,>=13.0.88; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvjitlink\"",
+      "nvidia-nvjpeg==13.0.1.86.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvjpeg\"",
+      "nvidia-nvml-dev==13.0.87.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvml\"",
+      "nvidia-nvptxcompiler==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvptxcompiler\"",
+      "nvidia-cuda-nvrtc==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvrtc\"",
+      "nvidia-nvtx==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvtx\"",
+      "nvidia-nvvm==13.0.88.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"nvvm\"",
+      "nvidia-cuda-opencl==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"opencl\"",
+      "nvidia-cuda-profiler-api==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"profiler\"",
+      "nvidia-cuda-sanitizer-api==13.0.85.*; (sys_platform == \"linux\" and platform_machine == \"aarch64\" or sys_platform == \"linux\" and platform_machine == \"x86_64\" or sys_platform == \"win32\" and platform_machine == \"x86_64\") and extra == \"sanitizer\""
+    ],
+    "requires_python": null,
+    "version": "13.0.3"
+  },
+  "depyf": {
+    "requires_dist": [
+      "astor",
+      "dill",
+      "pytest; extra == \"dev\"",
+      "flake8; extra == \"dev\"",
+      "autopep8; extra == \"dev\""
+    ],
+    "requires_python": ">=3.7",
+    "version": "0.20.0"
+  },
+  "detect-installer": {
+    "requires_dist": null,
+    "requires_python": ">=3.10",
+    "version": "0.1.0"
+  },
+  "dill": {
+    "requires_dist": [
+      "objgraph (>=1.7.2) ; extra == 'graph'",
+      "gprof2dot (>=2022.7.29) ; extra == 'profile'"
+    ],
+    "requires_python": ">=3.8",
+    "version": "0.3.8"
+  },
+  "distro": {
+    "requires_dist": null,
+    "requires_python": ">=3.6",
+    "version": "1.9.0"
+  },
+  "dnspython": {
+    "requires_dist": [
+      "black>=23.1.0; extra == \"dev\"",
+      "coverage>=7.0; extra == \"dev\"",
+      "flake8>=7; extra == \"dev\"",
+      "hypercorn>=0.16.0; extra == \"dev\"",
+      "mypy>=1.8; extra == \"dev\"",
+      "pylint>=3; extra == \"dev\"",
+      "pytest-cov>=4.1.0; extra == \"dev\"",
+      "pytest>=7.4; extra == \"dev\"",
+      "quart-trio>=0.11.0; extra == \"dev\"",
+      "sphinx-rtd-theme>=2.0.0; extra == \"dev\"",
+      "sphinx>=7.2.0; extra == \"dev\"",
+      "twine>=4.0.0; extra == \"dev\"",
+      "wheel>=0.42.0; extra == \"dev\"",
+      "cryptography>=43; extra == \"dnssec\"",
+      "h2>=4.1.0; extra == \"doh\"",
+      "httpcore>=1.0.0; extra == \"doh\"",
+      "httpx>=0.26.0; extra == \"doh\"",
+      "aioquic>=1.0.0; extra == \"doq\"",
+      "idna>=3.7; extra == \"idna\"",
+      "trio>=0.23; extra == \"trio\"",
+      "wmi>=1.5.1; extra == \"wmi\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "2.7.0"
+  },
+  "docstring-parser": {
+    "requires_dist": [
+      "pre-commit>=2.16.0; python_version >= \"3.9\" and extra == \"dev\"",
+      "pydoctor>=25.4.0; extra == \"dev\"",
+      "pytest; extra == \"dev\"",
+      "pydoctor>=25.4.0; extra == \"docs\"",
+      "pytest; extra == \"test\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "0.18.0"
+  },
+  "einops": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "0.8.1"
+  },
+  "email-validator": {
+    "requires_dist": [
+      "dnspython>=2.0.0",
+      "idna>=2.0.0"
+    ],
+    "requires_python": ">=3.8",
+    "version": "2.2.0"
+  },
+  "fastapi": {
+    "requires_dist": [
+      "starlette>=0.46.0",
+      "pydantic>=2.9.0",
+      "typing-extensions>=4.8.0",
+      "typing-inspection>=0.4.2",
+      "annotated-doc>=0.0.2",
+      "fastapi-cli[standard]>=0.0.8; extra == \"standard\"",
+      "fastar>=0.9.0; extra == \"standard\"",
+      "httpx<1.0.0,>=0.23.0; extra == \"standard\"",
+      "jinja2>=3.1.5; extra == \"standard\"",
+      "python-multipart>=0.0.18; extra == \"standard\"",
+      "email-validator>=2.0.0; extra == \"standard\"",
+      "uvicorn[standard]>=0.12.0; extra == \"standard\"",
+      "pydantic-settings>=2.0.0; extra == \"standard\"",
+      "pydantic-extra-types>=2.0.0; extra == \"standard\"",
+      "fastapi-cli[standard-no-fastapi-cloud-cli]>=0.0.8; extra == \"standard-no-fastapi-cloud-cli\"",
+      "httpx<1.0.0,>=0.23.0; extra == \"standard-no-fastapi-cloud-cli\"",
+      "jinja2>=3.1.5; extra == \"standard-no-fastapi-cloud-cli\"",
+      "python-multipart>=0.0.18; extra == \"standard-no-fastapi-cloud-cli\"",
+      "email-validator>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+      "uvicorn[standard]>=0.12.0; extra == \"standard-no-fastapi-cloud-cli\"",
+      "pydantic-settings>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+      "pydantic-extra-types>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+      "fastapi-cli[standard]>=0.0.8; extra == \"all\"",
+      "httpx<1.0.0,>=0.23.0; extra == \"all\"",
+      "jinja2>=3.1.5; extra == \"all\"",
+      "python-multipart>=0.0.18; extra == \"all\"",
+      "itsdangerous>=1.1.0; extra == \"all\"",
+      "pyyaml>=5.3.1; extra == \"all\"",
+      "email-validator>=2.0.0; extra == \"all\"",
+      "uvicorn[standard]>=0.12.0; extra == \"all\"",
+      "pydantic-settings>=2.0.0; extra == \"all\"",
+      "pydantic-extra-types>=2.0.0; extra == \"all\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.136.3"
+  },
+  "fastapi-cli": {
+    "requires_dist": [
+      "typer>=0.16.0",
+      "uvicorn[standard]>=0.15.0",
+      "rich-toolkit>=0.14.8",
+      "tomli>=2.0.0; python_version < \"3.11\"",
+      "uvicorn[standard]>=0.15.0; extra == \"standard\"",
+      "fastapi-cloud-cli>=0.1.1; extra == \"standard\"",
+      "uvicorn[standard]>=0.15.0; extra == \"standard-no-fastapi-cloud-cli\"",
+      "fastapi-new>=0.0.2; extra == \"new\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.0.27"
+  },
+  "fastapi-cloud-cli": {
+    "requires_dist": [
+      "typer>=0.16.0",
+      "uvicorn[standard]>=0.17.6",
+      "rignore>=0.5.1",
+      "httpx>=0.27.0",
+      "rich-toolkit>=0.20.1",
+      "pydantic[email]>=2.7.4; python_version < \"3.13\"",
+      "pydantic[email]>=2.8.0; python_version == \"3.13\"",
+      "pydantic[email]>=2.12.0; python_version >= \"3.14\"",
+      "sentry-sdk>=2.20.0",
+      "fastar>=0.10.0",
+      "detect-installer>=0.1.0",
+      "uvicorn[standard]>=0.15.0; extra == \"standard\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.21.0"
+  },
+  "fastar": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "0.11.0"
+  },
+  "fastsafetensors": {
+    "requires_dist": [
+      "typer>=0.9.0",
+      "tqdm>=4.66.3; extra == \"progress\"",
+      "torch>=2.10.0; extra == \"test\"",
+      "pytest>=9.0.3; extra == \"test\"",
+      "pytest-cov>=5.0.0; extra == \"test\"",
+      "transformers>=5.0.0; extra == \"test\"",
+      "safetensors>=0.4.0; extra == \"test\"",
+      "pre-commit>=3.6.0; extra == \"dev\"",
+      "black==26.3.1; extra == \"dev\"",
+      "isort==6.1.0; extra == \"dev\"",
+      "flake8==7.3.0; extra == \"dev\"",
+      "mypy==1.19.1; extra == \"dev\"",
+      "fastsafetensor-3fs-reader>=0.3.3; extra == \"threefs\""
+    ],
+    "requires_python": "<3.15,>=3.10",
+    "version": "0.3.2"
+  },
+  "filelock": {
+    "requires_dist": [
+      "furo>=2024.8.6; extra == \"docs\"",
+      "sphinx-autodoc-typehints>=2.4.1; extra == \"docs\"",
+      "sphinx>=8.0.2; extra == \"docs\"",
+      "covdefaults>=2.3; extra == \"testing\"",
+      "coverage>=7.6.1; extra == \"testing\"",
+      "diff-cover>=9.2; extra == \"testing\"",
+      "pytest-asyncio>=0.24; extra == \"testing\"",
+      "pytest-cov>=5; extra == \"testing\"",
+      "pytest-mock>=3.14; extra == \"testing\"",
+      "pytest-timeout>=2.3.1; extra == \"testing\"",
+      "pytest>=8.3.3; extra == \"testing\"",
+      "virtualenv>=20.26.4; extra == \"testing\"",
+      "typing-extensions>=4.12.2; python_version < \"3.11\" and extra == \"typing\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "3.16.1"
+  },
+  "flashinfer-python": {
+    "requires_dist": [
+      "apache-tvm-ffi!=0.1.8,!=0.1.8.post0,<0.2,>=0.1.6",
+      "click",
+      "cuda-python>=12.0",
+      "cuda-tile>=1.4.0",
+      "einops",
+      "nccl4py>=0.3.1",
+      "ninja",
+      "numpy",
+      "nvidia-cudnn-frontend>=1.25.0",
+      "nvidia-cutlass-dsl>=4.5.0",
+      "nvidia-ml-py",
+      "packaging>=24.2",
+      "requests",
+      "tabulate",
+      "torch",
+      "tqdm",
+      "nvidia-cutlass-dsl>=4.5.0; extra == \"cu12\"",
+      "nvidia-cutlass-dsl[cu13]>=4.5.0; extra == \"cu13\""
+    ],
+    "requires_python": "<4.0,>=3.10",
+    "version": "0.6.16.post3"
+  },
+  "frozenlist": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "1.5.0"
+  },
+  "fsspec": {
+    "requires_dist": [
+      "adlfs; extra == \"abfs\"",
+      "adlfs; extra == \"adl\"",
+      "pyarrow>=1; extra == \"arrow\"",
+      "dask; extra == \"dask\"",
+      "distributed; extra == \"dask\"",
+      "pre-commit; extra == \"dev\"",
+      "ruff; extra == \"dev\"",
+      "numpydoc; extra == \"doc\"",
+      "sphinx; extra == \"doc\"",
+      "sphinx-design; extra == \"doc\"",
+      "sphinx-rtd-theme; extra == \"doc\"",
+      "yarl; extra == \"doc\"",
+      "dropbox; extra == \"dropbox\"",
+      "dropboxdrivefs; extra == \"dropbox\"",
+      "requests; extra == \"dropbox\"",
+      "adlfs; extra == \"full\"",
+      "aiohttp!=4.0.0a0,!=4.0.0a1; extra == \"full\"",
+      "dask; extra == \"full\"",
+      "distributed; extra == \"full\"",
+      "dropbox; extra == \"full\"",
+      "dropboxdrivefs; extra == \"full\"",
+      "fusepy; extra == \"full\"",
+      "gcsfs; extra == \"full\"",
+      "libarchive-c; extra == \"full\"",
+      "ocifs; extra == \"full\"",
+      "panel; extra == \"full\"",
+      "paramiko; extra == \"full\"",
+      "pyarrow>=1; extra == \"full\"",
+      "pygit2; extra == \"full\"",
+      "requests; extra == \"full\"",
+      "s3fs; extra == \"full\"",
+      "smbprotocol; extra == \"full\"",
+      "tqdm; extra == \"full\"",
+      "fusepy; extra == \"fuse\"",
+      "gcsfs; extra == \"gcs\"",
+      "pygit2; extra == \"git\"",
+      "requests; extra == \"github\"",
+      "gcsfs; extra == \"gs\"",
+      "panel; extra == \"gui\"",
+      "pyarrow>=1; extra == \"hdfs\"",
+      "aiohttp!=4.0.0a0,!=4.0.0a1; extra == \"http\"",
+      "libarchive-c; extra == \"libarchive\"",
+      "ocifs; extra == \"oci\"",
+      "s3fs; extra == \"s3\"",
+      "paramiko; extra == \"sftp\"",
+      "smbprotocol; extra == \"smb\"",
+      "paramiko; extra == \"ssh\"",
+      "aiohttp!=4.0.0a0,!=4.0.0a1; extra == \"test\"",
+      "numpy; extra == \"test\"",
+      "pytest; extra == \"test\"",
+      "pytest-asyncio!=0.22.0; extra == \"test\"",
+      "pytest-benchmark; extra == \"test\"",
+      "pytest-cov; extra == \"test\"",
+      "pytest-mock; extra == \"test\"",
+      "pytest-recording; extra == \"test\"",
+      "pytest-rerunfailures; extra == \"test\"",
+      "requests; extra == \"test\"",
+      "aiobotocore<3.0.0,>=2.5.4; extra == \"test-downstream\"",
+      "dask-expr; extra == \"test-downstream\"",
+      "dask[dataframe,test]; extra == \"test-downstream\"",
+      "moto[server]<5,>4; extra == \"test-downstream\"",
+      "pytest-timeout; extra == \"test-downstream\"",
+      "xarray; extra == \"test-downstream\"",
+      "adlfs; extra == \"test-full\"",
+      "aiohttp!=4.0.0a0,!=4.0.0a1; extra == \"test-full\"",
+      "cloudpickle; extra == \"test-full\"",
+      "dask; extra == \"test-full\"",
+      "distributed; extra == \"test-full\"",
+      "dropbox; extra == \"test-full\"",
+      "dropboxdrivefs; extra == \"test-full\"",
+      "fastparquet; extra == \"test-full\"",
+      "fusepy; extra == \"test-full\"",
+      "gcsfs; extra == \"test-full\"",
+      "jinja2; extra == \"test-full\"",
+      "kerchunk; extra == \"test-full\"",
+      "libarchive-c; extra == \"test-full\"",
+      "lz4; extra == \"test-full\"",
+      "notebook; extra == \"test-full\"",
+      "numpy; extra == \"test-full\"",
+      "ocifs; extra == \"test-full\"",
+      "pandas; extra == \"test-full\"",
+      "panel; extra == \"test-full\"",
+      "paramiko; extra == \"test-full\"",
+      "pyarrow; extra == \"test-full\"",
+      "pyarrow>=1; extra == \"test-full\"",
+      "pyftpdlib; extra == \"test-full\"",
+      "pygit2; extra == \"test-full\"",
+      "pytest; extra == \"test-full\"",
+      "pytest-asyncio!=0.22.0; extra == \"test-full\"",
+      "pytest-benchmark; extra == \"test-full\"",
+      "pytest-cov; extra == \"test-full\"",
+      "pytest-mock; extra == \"test-full\"",
+      "pytest-recording; extra == \"test-full\"",
+      "pytest-rerunfailures; extra == \"test-full\"",
+      "python-snappy; extra == \"test-full\"",
+      "requests; extra == \"test-full\"",
+      "smbprotocol; extra == \"test-full\"",
+      "tqdm; extra == \"test-full\"",
+      "urllib3; extra == \"test-full\"",
+      "zarr; extra == \"test-full\"",
+      "zstandard; extra == \"test-full\"",
+      "tqdm; extra == \"tqdm\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "2024.12.0"
+  },
+  "googleapis-common-protos": {
+    "requires_dist": [
+      "protobuf!=4.21.1,!=4.21.2,!=4.21.3,!=4.21.4,!=4.21.5,<7.0.0,>=3.20.2",
+      "grpcio<2.0.0,>=1.44.0; extra == \"grpc\""
+    ],
+    "requires_python": ">=3.7",
+    "version": "1.70.0"
+  },
+  "grpcio": {
+    "requires_dist": [
+      "typing-extensions~=4.12",
+      "grpcio-tools>=1.78.0; extra == \"protobuf\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "1.78.0"
+  },
+  "h11": {
+    "requires_dist": [
+      "typing-extensions ; python_version < \"3.8\""
+    ],
+    "requires_python": ">=3.7",
+    "version": "0.14.0"
+  },
+  "hf-xet": {
+    "requires_dist": [
+      "pytest; extra == \"tests\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "1.5.1"
+  },
+  "httpcore": {
+    "requires_dist": [
+      "certifi",
+      "h11<0.15,>=0.13",
+      "anyio<5.0,>=4.0; extra == \"asyncio\"",
+      "h2<5,>=3; extra == \"http2\"",
+      "socksio==1.*; extra == \"socks\"",
+      "trio<1.0,>=0.22.0; extra == \"trio\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "1.0.6"
+  },
+  "httptools": {
+    "requires_dist": null,
+    "requires_python": ">=3.9",
+    "version": "0.8.0"
+  },
+  "httpx": {
+    "requires_dist": [
+      "anyio",
+      "certifi",
+      "httpcore==1.*",
+      "idna",
+      "sniffio",
+      "brotli; platform_python_implementation == \"CPython\" and extra == \"brotli\"",
+      "brotlicffi; platform_python_implementation != \"CPython\" and extra == \"brotli\"",
+      "click==8.*; extra == \"cli\"",
+      "pygments==2.*; extra == \"cli\"",
+      "rich<14,>=10; extra == \"cli\"",
+      "h2<5,>=3; extra == \"http2\"",
+      "socksio==1.*; extra == \"socks\"",
+      "zstandard>=0.18.0; extra == \"zstd\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "0.27.2"
+  },
+  "httpx-sse": {
+    "requires_dist": null,
+    "requires_python": ">=3.9",
+    "version": "0.4.3"
+  },
+  "huggingface-hub": {
+    "requires_dist": [
+      "click<9.0.0,>=8.4.2",
+      "filelock>=3.10.0",
+      "fsspec>=2023.5.0",
+      "hf-xet<2.0.0,>=1.5.1; platform_machine == \"x86_64\" or platform_machine == \"amd64\" or platform_machine == \"AMD64\" or platform_machine == \"arm64\" or platform_machine == \"aarch64\"",
+      "httpx<1,>=0.23.0",
+      "packaging>=20.9",
+      "pyyaml>=5.1",
+      "tqdm>=4.42.1",
+      "typing-extensions>=4.1.0",
+      "authlib>=1.3.2; extra == \"oauth\"",
+      "fastapi; extra == \"oauth\"",
+      "httpx; extra == \"oauth\"",
+      "itsdangerous; extra == \"oauth\"",
+      "torch; extra == \"torch\"",
+      "safetensors[torch]; extra == \"torch\"",
+      "toml; extra == \"fastai\"",
+      "fastai>=2.4; extra == \"fastai\"",
+      "fastcore>=1.3.27; extra == \"fastai\"",
+      "hf-xet<2.0.0,>=1.5.1; extra == \"hf-xet\"",
+      "mcp>=1.8.0; extra == \"mcp\"",
+      "authlib>=1.3.2; extra == \"testing\"",
+      "fastapi; extra == \"testing\"",
+      "httpx; extra == \"testing\"",
+      "itsdangerous; extra == \"testing\"",
+      "jedi; extra == \"testing\"",
+      "Jinja2; extra == \"testing\"",
+      "pytest>=8.4.2; extra == \"testing\"",
+      "pytest-cov; extra == \"testing\"",
+      "pytest-env; extra == \"testing\"",
+      "pytest-xdist; extra == \"testing\"",
+      "pytest-vcr; extra == \"testing\"",
+      "pytest-asyncio; extra == \"testing\"",
+      "pytest-rerunfailures<16.0; extra == \"testing\"",
+      "pytest-mock; extra == \"testing\"",
+      "urllib3<2.0; extra == \"testing\"",
+      "soundfile; extra == \"testing\"",
+      "Pillow; extra == \"testing\"",
+      "numpy; extra == \"testing\"",
+      "duckdb; extra == \"testing\"",
+      "fastapi; extra == \"testing\"",
+      "gradio>=5.0.0; extra == \"gradio\"",
+      "requests; extra == \"gradio\"",
+      "typing-extensions>=4.8.0; extra == \"typing\"",
+      "types-PyYAML; extra == \"typing\"",
+      "types-simplejson; extra == \"typing\"",
+      "types-toml; extra == \"typing\"",
+      "types-tqdm; extra == \"typing\"",
+      "types-urllib3; extra == \"typing\"",
+      "ruff>=0.9.0; extra == \"quality\"",
+      "mypy==1.15.0; extra == \"quality\"",
+      "libcst>=1.4.0; extra == \"quality\"",
+      "ty; extra == \"quality\"",
+      "authlib>=1.3.2; extra == \"all\"",
+      "fastapi; extra == \"all\"",
+      "httpx; extra == \"all\"",
+      "itsdangerous; extra == \"all\"",
+      "jedi; extra == \"all\"",
+      "Jinja2; extra == \"all\"",
+      "pytest>=8.4.2; extra == \"all\"",
+      "pytest-cov; extra == \"all\"",
+      "pytest-env; extra == \"all\"",
+      "pytest-xdist; extra == \"all\"",
+      "pytest-vcr; extra == \"all\"",
+      "pytest-asyncio; extra == \"all\"",
+      "pytest-rerunfailures<16.0; extra == \"all\"",
+      "pytest-mock; extra == \"all\"",
+      "urllib3<2.0; extra == \"all\"",
+      "soundfile; extra == \"all\"",
+      "Pillow; extra == \"all\"",
+      "numpy; extra == \"all\"",
+      "duckdb; extra == \"all\"",
+      "fastapi; extra == \"all\"",
+      "ruff>=0.9.0; extra == \"all\"",
+      "mypy==1.15.0; extra == \"all\"",
+      "libcst>=1.4.0; extra == \"all\"",
+      "ty; extra == \"all\"",
+      "typing-extensions>=4.8.0; extra == \"all\"",
+      "types-PyYAML; extra == \"all\"",
+      "types-simplejson; extra == \"all\"",
+      "types-toml; extra == \"all\"",
+      "types-tqdm; extra == \"all\"",
+      "types-urllib3; extra == \"all\"",
+      "authlib>=1.3.2; extra == \"dev\"",
+      "fastapi; extra == \"dev\"",
+      "httpx; extra == \"dev\"",
+      "itsdangerous; extra == \"dev\"",
+      "jedi; extra == \"dev\"",
+      "Jinja2; extra == \"dev\"",
+      "pytest>=8.4.2; extra == \"dev\"",
+      "pytest-cov; extra == \"dev\"",
+      "pytest-env; extra == \"dev\"",
+      "pytest-xdist; extra == \"dev\"",
+      "pytest-vcr; extra == \"dev\"",
+      "pytest-asyncio; extra == \"dev\"",
+      "pytest-rerunfailures<16.0; extra == \"dev\"",
+      "pytest-mock; extra == \"dev\"",
+      "urllib3<2.0; extra == \"dev\"",
+      "soundfile; extra == \"dev\"",
+      "Pillow; extra == \"dev\"",
+      "numpy; extra == \"dev\"",
+      "duckdb; extra == \"dev\"",
+      "fastapi; extra == \"dev\"",
+      "ruff>=0.9.0; extra == \"dev\"",
+      "mypy==1.15.0; extra == \"dev\"",
+      "libcst>=1.4.0; extra == \"dev\"",
+      "ty; extra == \"dev\"",
+      "typing-extensions>=4.8.0; extra == \"dev\"",
+      "types-PyYAML; extra == \"dev\"",
+      "types-simplejson; extra == \"dev\"",
+      "types-toml; extra == \"dev\"",
+      "types-tqdm; extra == \"dev\"",
+      "types-urllib3; extra == \"dev\""
+    ],
+    "requires_python": ">=3.10.0",
+    "version": "1.22.0"
+  },
+  "humming-kernels": {
+    "requires_dist": [
+      "torch>=2.7",
+      "triton",
+      "numpy",
+      "safetensors",
+      "jinja2",
+      "pyelftools",
+      "nvidia-ml-py",
+      "cuda-bindings",
+      "tqdm",
+      "tabulate",
+      "nvidia-cuda-runtime-cu12; extra == \"cu12\"",
+      "nvidia-cuda-cccl-cu12; extra == \"cu12\"",
+      "nvidia-cuda-nvcc-cu12; extra == \"cu12\"",
+      "nvidia-cuda-nvrtc-cu12; extra == \"cu12\"",
+      "nvidia-cuda-runtime; extra == \"cu13\"",
+      "nvidia-cuda-cccl; extra == \"cu13\"",
+      "nvidia-cuda-nvcc; extra == \"cu13\"",
+      "nvidia-cuda-nvrtc; extra == \"cu13\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.1.10"
+  },
+  "idna": {
+    "requires_dist": [
+      "ruff>=0.6.2; extra == \"all\"",
+      "mypy>=1.11.2; extra == \"all\"",
+      "pytest>=8.3.2; extra == \"all\"",
+      "flake8>=7.1.1; extra == \"all\""
+    ],
+    "requires_python": ">=3.6",
+    "version": "3.10"
+  },
+  "ijson": {
+    "requires_dist": null,
+    "requires_python": ">=3.9",
+    "version": "3.5.0"
+  },
+  "importlib-metadata": {
+    "requires_dist": [
+      "zipp>=3.20",
+      "typing-extensions>=3.6.4; python_version < \"3.8\"",
+      "pytest!=8.1.*,>=6; extra == \"test\"",
+      "importlib_resources>=1.3; python_version < \"3.9\" and extra == \"test\"",
+      "packaging; extra == \"test\"",
+      "pyfakefs; extra == \"test\"",
+      "flufl.flake8; extra == \"test\"",
+      "pytest-perf>=0.9.2; extra == \"test\"",
+      "jaraco.test>=5.4; extra == \"test\"",
+      "sphinx>=3.5; extra == \"doc\"",
+      "jaraco.packaging>=9.3; extra == \"doc\"",
+      "rst.linker>=1.9; extra == \"doc\"",
+      "furo; extra == \"doc\"",
+      "sphinx-lint; extra == \"doc\"",
+      "jaraco.tidelift>=1.4; extra == \"doc\"",
+      "ipython; extra == \"perf\"",
+      "pytest-checkdocs>=2.4; extra == \"check\"",
+      "pytest-ruff>=0.2.1; sys_platform != \"cygwin\" and extra == \"check\"",
+      "pytest-cov; extra == \"cover\"",
+      "pytest-enabler>=2.2; extra == \"enabler\"",
+      "pytest-mypy; extra == \"type\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "8.7.0"
+  },
+  "interegular": {
+    "requires_dist": null,
+    "requires_python": ">=3.7",
+    "version": "0.3.3"
+  },
+  "jinja2": {
+    "requires_dist": [
+      "MarkupSafe>=2.0",
+      "Babel>=2.7; extra == \"i18n\""
+    ],
+    "requires_python": ">=3.7",
+    "version": "3.1.6"
+  },
+  "jiter": {
+    "requires_dist": null,
+    "requires_python": ">=3.9",
+    "version": "0.15.0"
+  },
+  "jmespath": {
+    "requires_dist": null,
+    "requires_python": ">=3.7",
+    "version": "1.0.1"
+  },
+  "jsonschema": {
+    "requires_dist": [
+      "attrs>=22.2.0",
+      "importlib-resources>=1.4.0; python_version < \"3.9\"",
+      "jsonschema-specifications>=2023.03.6",
+      "pkgutil-resolve-name>=1.3.10; python_version < \"3.9\"",
+      "referencing>=0.28.4",
+      "rpds-py>=0.7.1",
+      "fqdn; extra == \"format\"",
+      "idna; extra == \"format\"",
+      "isoduration; extra == \"format\"",
+      "jsonpointer>1.13; extra == \"format\"",
+      "rfc3339-validator; extra == \"format\"",
+      "rfc3987; extra == \"format\"",
+      "uri-template; extra == \"format\"",
+      "webcolors>=1.11; extra == \"format\"",
+      "fqdn; extra == \"format-nongpl\"",
+      "idna; extra == \"format-nongpl\"",
+      "isoduration; extra == \"format-nongpl\"",
+      "jsonpointer>1.13; extra == \"format-nongpl\"",
+      "rfc3339-validator; extra == \"format-nongpl\"",
+      "rfc3986-validator>0.1.0; extra == \"format-nongpl\"",
+      "uri-template; extra == \"format-nongpl\"",
+      "webcolors>=24.6.0; extra == \"format-nongpl\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "4.23.0"
+  },
+  "jsonschema-specifications": {
+    "requires_dist": [
+      "referencing>=0.31.0"
+    ],
+    "requires_python": ">=3.9",
+    "version": "2024.10.1"
+  },
+  "lark": {
+    "requires_dist": [
+      "atomicwrites; extra == \"atomic-cache\"",
+      "interegular<0.4.0,>=0.3.1; extra == \"interegular\"",
+      "js2py; extra == \"nearley\"",
+      "regex; extra == \"regex\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "1.2.2"
+  },
+  "llguidance": {
+    "requires_dist": null,
+    "requires_python": ">=3.10",
+    "version": "1.7.6"
+  },
+  "llvmlite": {
+    "requires_dist": null,
+    "requires_python": ">=3.10",
+    "version": "0.47.0"
+  },
+  "lm-format-enforcer": {
+    "requires_dist": [
+      "pydantic>=1.10.8",
+      "interegular>=0.3.2",
+      "packaging",
+      "pyyaml"
+    ],
+    "requires_python": "<4.0,>=3.8",
+    "version": "0.11.3"
+  },
+  "loguru": {
+    "requires_dist": [
+      "colorama>=0.3.4; sys_platform == \"win32\"",
+      "aiocontextvars>=0.2.0; python_version < \"3.7\"",
+      "win32-setctime>=1.0.0; sys_platform == \"win32\"",
+      "pre-commit==4.0.1; extra == \"dev\" and python_version >= \"3.9\"",
+      "tox==3.27.1; extra == \"dev\" and python_version < \"3.8\"",
+      "tox==4.23.2; extra == \"dev\" and python_version >= \"3.8\"",
+      "pytest==6.1.2; extra == \"dev\" and python_version < \"3.8\"",
+      "pytest==8.3.2; extra == \"dev\" and python_version >= \"3.8\"",
+      "pytest-cov==2.12.1; extra == \"dev\" and python_version < \"3.8\"",
+      "pytest-cov==5.0.0; extra == \"dev\" and (python_version >= \"3.8\" and python_version < \"3.9\")",
+      "pytest-cov==6.0.0; extra == \"dev\" and python_version >= \"3.9\"",
+      "pytest-mypy-plugins==1.9.3; extra == \"dev\" and (python_version >= \"3.6\" and python_version < \"3.8\")",
+      "pytest-mypy-plugins==3.1.0; extra == \"dev\" and python_version >= \"3.8\"",
+      "colorama==0.4.5; extra == \"dev\" and python_version < \"3.8\"",
+      "colorama==0.4.6; extra == \"dev\" and python_version >= \"3.8\"",
+      "freezegun==1.1.0; extra == \"dev\" and python_version < \"3.8\"",
+      "freezegun==1.5.0; extra == \"dev\" and python_version >= \"3.8\"",
+      "exceptiongroup==1.1.3; extra == \"dev\" and (python_version >= \"3.7\" and python_version < \"3.11\")",
+      "mypy==v0.910; extra == \"dev\" and python_version < \"3.6\"",
+      "mypy==v0.971; extra == \"dev\" and (python_version >= \"3.6\" and python_version < \"3.7\")",
+      "mypy==v1.4.1; extra == \"dev\" and (python_version >= \"3.7\" and python_version < \"3.8\")",
+      "mypy==v1.13.0; extra == \"dev\" and python_version >= \"3.8\"",
+      "Sphinx==8.1.3; extra == \"dev\" and python_version >= \"3.11\"",
+      "sphinx-rtd-theme==3.0.2; extra == \"dev\" and python_version >= \"3.11\"",
+      "myst-parser==4.0.0; extra == \"dev\" and python_version >= \"3.11\"",
+      "build==1.2.2; extra == \"dev\" and python_version >= \"3.11\"",
+      "twine==6.0.1; extra == \"dev\" and python_version >= \"3.11\""
+    ],
+    "requires_python": "<4.0,>=3.5",
+    "version": "0.7.3"
+  },
+  "markdown-it-py": {
+    "requires_dist": [
+      "mdurl~=0.1",
+      "psutil ; extra == \"benchmarking\"",
+      "pytest ; extra == \"benchmarking\"",
+      "pytest-benchmark ; extra == \"benchmarking\"",
+      "pre-commit~=3.0 ; extra == \"code_style\"",
+      "commonmark~=0.9 ; extra == \"compare\"",
+      "markdown~=3.4 ; extra == \"compare\"",
+      "mistletoe~=1.0 ; extra == \"compare\"",
+      "mistune~=2.0 ; extra == \"compare\"",
+      "panflute~=2.3 ; extra == \"compare\"",
+      "linkify-it-py>=1,<3 ; extra == \"linkify\"",
+      "mdit-py-plugins ; extra == \"plugins\"",
+      "gprof2dot ; extra == \"profiling\"",
+      "mdit-py-plugins ; extra == \"rtd\"",
+      "myst-parser ; extra == \"rtd\"",
+      "pyyaml ; extra == \"rtd\"",
+      "sphinx ; extra == \"rtd\"",
+      "sphinx-copybutton ; extra == \"rtd\"",
+      "sphinx-design ; extra == \"rtd\"",
+      "sphinx_book_theme ; extra == \"rtd\"",
+      "jupyter_sphinx ; extra == \"rtd\"",
+      "coverage ; extra == \"testing\"",
+      "pytest ; extra == \"testing\"",
+      "pytest-cov ; extra == \"testing\"",
+      "pytest-regressions ; extra == \"testing\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "3.0.0"
+  },
+  "markupsafe": {
+    "requires_dist": null,
+    "requires_python": ">=3.9",
+    "version": "3.0.1"
+  },
+  "mcp": {
+    "requires_dist": [
+      "anyio>=4.5",
+      "httpx-sse>=0.4",
+      "httpx<1.0.0,>=0.27.1",
+      "jsonschema>=4.20.0",
+      "pydantic-settings>=2.5.2",
+      "pydantic<3.0.0,>=2.11.0; python_version < \"3.14\"",
+      "pydantic<3.0.0,>=2.12.0; python_version >= \"3.14\"",
+      "pyjwt[crypto]>=2.10.1",
+      "python-multipart>=0.0.9",
+      "pywin32>=310; sys_platform == \"win32\" and python_version < \"3.14\"",
+      "pywin32>=311; sys_platform == \"win32\" and python_version >= \"3.14\"",
+      "sse-starlette>=1.6.1",
+      "starlette>=0.27; python_version < \"3.14\"",
+      "starlette>=0.48.0; python_version >= \"3.14\"",
+      "typing-extensions>=4.9.0",
+      "typing-inspection>=0.4.1",
+      "uvicorn>=0.31.1; sys_platform != \"emscripten\"",
+      "python-dotenv>=1.0.0; extra == \"cli\"",
+      "typer>=0.16.0; extra == \"cli\"",
+      "rich>=13.9.4; extra == \"rich\"",
+      "websockets>=15.0.1; extra == \"ws\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "1.28.1"
+  },
+  "mdurl": {
+    "requires_dist": null,
+    "requires_python": ">=3.7",
+    "version": "0.1.2"
+  },
+  "mistral-common": {
+    "requires_dist": [
+      "pydantic<3.0,>=2.7; python_version <= \"3.13\"",
+      "pydantic<3.0,>=2.12; python_version >= \"3.14\"",
+      "jsonschema>=4.21.1",
+      "typing-extensions>=4.11.0",
+      "tiktoken>=0.7.0; python_version <= \"3.13\"",
+      "tiktoken>=0.12.0; python_version >= \"3.14\"",
+      "pillow>=10.3.0",
+      "requests>=2.0.0",
+      "numpy<2.4,>=1.25; python_version <= \"3.12\"",
+      "numpy>=1.25; python_version > \"3.12\"",
+      "pydantic-extra-types[pycountry]>=2.10.5",
+      "opencv-python-headless>=4.0.0; extra == \"opencv\"",
+      "sentencepiece>=0.2.0; extra == \"sentencepiece\"",
+      "soundfile>=0.12.1; extra == \"soundfile\"",
+      "soxr>=0.5.0; extra == \"soxr\"",
+      "mistral_common[soundfile]; extra == \"audio\"",
+      "mistral_common[soxr]; extra == \"audio\"",
+      "mistral_common[opencv]; extra == \"image\"",
+      "llguidance<1.4.0,>=1.3.0; extra == \"guidance\"",
+      "jinja2>=3.1.0; extra == \"guidance\"",
+      "huggingface-hub>=1.0; extra == \"hf-hub\"",
+      "fastapi[standard]>=0.118.3; extra == \"server\"",
+      "pydantic-settings>=2.9.1; extra == \"server\"",
+      "click>=8.1.0; extra == \"server\"",
+      "uvloop>=0.22.1; python_version >= \"3.14\" and extra == \"server\"",
+      "mistral_common[audio,guidance,hf-hub,image,opencv,sentencepiece,server]; extra == \"all\""
+    ],
+    "requires_python": "<3.15,>=3.10.0",
+    "version": "1.11.6"
+  },
+  "ml-dtypes": {
+    "requires_dist": [
+      "numpy>=2.0.0",
+      "numpy>=2.1.0; python_version >= \"3.13\"",
+      "numpy>=2.3.0; python_version >= \"3.14\"",
+      "absl-py; extra == \"dev\"",
+      "pytest; extra == \"dev\"",
+      "pytest-xdist; extra == \"dev\"",
+      "pylint>=2.6.0; extra == \"dev\"",
+      "pyink; extra == \"dev\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.6.0"
+  },
+  "model-hosting-container-standards": {
+    "requires_dist": [
+      "fastapi",
+      "httpx",
+      "jmespath",
+      "pydantic",
+      "setuptools",
+      "starlette>=0.49.1",
+      "supervisor>=4.2.0"
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.1.16"
+  },
+  "mpmath": {
+    "requires_dist": [
+      "pytest (>=4.6) ; extra == 'develop'",
+      "pycodestyle ; extra == 'develop'",
+      "pytest-cov ; extra == 'develop'",
+      "codecov ; extra == 'develop'",
+      "wheel ; extra == 'develop'",
+      "sphinx ; extra == 'docs'",
+      "gmpy2 (>=2.1.0a4) ; (platform_python_implementation != \"PyPy\") and extra == 'gmpy'",
+      "pytest (>=4.6) ; extra == 'tests'"
+    ],
+    "requires_python": "",
+    "version": "1.3.0"
+  },
+  "msgspec": {
+    "requires_dist": [
+      "tomli; python_version < \"3.11\" and extra == \"toml\"",
+      "tomli_w; extra == \"toml\"",
+      "pyyaml; extra == \"yaml\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.21.1"
+  },
+  "multidict": {
+    "requires_dist": [
+      "typing-extensions>=4.1.0; python_version < \"3.11\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "6.1.0"
+  },
+  "nccl4py": {
+    "requires_dist": [
+      "packaging",
+      "numpy",
+      "cuda.core~=1.0",
+      "cuda-pathfinder<2.0.0,>=1.5.4",
+      "typing_extensions; python_version < \"3.13\"",
+      "nvidia-nccl-cu12; extra == \"cu12\"",
+      "cuda-bindings~=12.0; extra == \"cu12\"",
+      "nvidia-cutlass-dsl<5.0,>=4.5.2; extra == \"cu12\"",
+      "nvidia-nccl-cu13; extra == \"cu13\"",
+      "cuda-bindings~=13.0; extra == \"cu13\"",
+      "nvidia-cutlass-dsl[cu13]<5.0,>=4.5.2; extra == \"cu13\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.3.1"
+  },
+  "networkx": {
+    "requires_dist": [
+      "numpy >=1.22 ; extra == 'default'",
+      "scipy !=1.11.0,!=1.11.1,>=1.9 ; extra == 'default'",
+      "matplotlib >=3.5 ; extra == 'default'",
+      "pandas >=1.4 ; extra == 'default'",
+      "changelist ==0.4 ; extra == 'developer'",
+      "pre-commit >=3.2 ; extra == 'developer'",
+      "mypy >=1.1 ; extra == 'developer'",
+      "rtoml ; extra == 'developer'",
+      "sphinx >=7 ; extra == 'doc'",
+      "pydata-sphinx-theme >=0.14 ; extra == 'doc'",
+      "sphinx-gallery >=0.14 ; extra == 'doc'",
+      "numpydoc >=1.6 ; extra == 'doc'",
+      "pillow >=9.4 ; extra == 'doc'",
+      "nb2plots >=0.7 ; extra == 'doc'",
+      "texext >=0.6.7 ; extra == 'doc'",
+      "nbconvert <7.9 ; extra == 'doc'",
+      "lxml >=4.6 ; extra == 'extra'",
+      "pygraphviz >=1.11 ; extra == 'extra'",
+      "pydot >=1.4.2 ; extra == 'extra'",
+      "sympy >=1.10 ; extra == 'extra'",
+      "pytest >=7.2 ; extra == 'test'",
+      "pytest-cov >=4.0 ; extra == 'test'"
+    ],
+    "requires_python": ">=3.9",
+    "version": "3.2.1"
+  },
+  "ninja": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "1.13.0"
+  },
+  "numba": {
+    "requires_dist": [
+      "llvmlite<0.48,>=0.47.0dev0",
+      "numpy>=1.22",
+      "numpy<2.5,>=1.22"
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.65.0"
+  },
+  "numpy": {
+    "requires_dist": null,
+    "requires_python": ">=3.10",
+    "version": "2.2.6"
+  },
+  "nvidia-cublas": {
+    "requires_dist": [
+      "nvidia-cuda-nvrtc"
+    ],
+    "requires_python": ">=3",
+    "version": "13.1.1.3"
+  },
+  "nvidia-cuda-cccl": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "13.3.4.3.1"
+  },
+  "nvidia-cuda-crt": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "13.4.92"
+  },
+  "nvidia-cuda-cupti": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "13.0.85"
+  },
+  "nvidia-cuda-nvcc": {
+    "requires_dist": [
+      "nvidia-nvvm",
+      "nvidia-cuda-runtime",
+      "nvidia-cuda-crt"
+    ],
+    "requires_python": ">=3",
+    "version": "13.4.92"
+  },
+  "nvidia-cuda-nvdisasm": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "13.4.92"
+  },
+  "nvidia-cuda-nvrtc": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "13.0.88"
+  },
+  "nvidia-cuda-runtime": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "13.0.96"
+  },
+  "nvidia-cudnn-cu13": {
+    "requires_dist": [
+      "nvidia-cublas"
+    ],
+    "requires_python": ">=3",
+    "version": "9.20.0.48"
+  },
+  "nvidia-cudnn-frontend": {
+    "requires_dist": [
+      "nvidia-cutlass-dsl[cu13]>=4.5.0; extra == \"cutedsl\"",
+      "cuda-python; extra == \"cutedsl\"",
+      "apache-tvm-ffi>=0.1.11; extra == \"cutedsl\"",
+      "cuda-tile>=1.4; python_version >= \"3.10\" and extra == \"cutile\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "1.28.0"
+  },
+  "nvidia-cufft": {
+    "requires_dist": [
+      "nvidia-nvjitlink"
+    ],
+    "requires_python": ">=3",
+    "version": "12.0.0.61"
+  },
+  "nvidia-cufile": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "1.15.1.6"
+  },
+  "nvidia-curand": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "10.4.0.35"
+  },
+  "nvidia-cusolver": {
+    "requires_dist": [
+      "nvidia-cublas",
+      "nvidia-nvjitlink",
+      "nvidia-cusparse"
+    ],
+    "requires_python": ">=3",
+    "version": "12.0.4.66"
+  },
+  "nvidia-cusparse": {
+    "requires_dist": [
+      "nvidia-nvjitlink"
+    ],
+    "requires_python": ">=3",
+    "version": "12.6.3.3"
+  },
+  "nvidia-cusparselt-cu13": {
+    "requires_dist": null,
+    "requires_python": null,
+    "version": "0.8.1"
+  },
+  "nvidia-cutlass-dsl": {
+    "requires_dist": [
+      "nvidia-cutlass-dsl-libs-base==4.6.0",
+      "nvidia-cutlass-dsl-libs-cu12==4.6.0",
+      "nvidia-cutlass-dsl-libs-cu13==4.6.0; extra == \"cu13\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "4.6.0"
+  },
+  "nvidia-cutlass-dsl-libs-base": {
+    "requires_dist": [
+      "numpy",
+      "typing-extensions>=4.10.0",
+      "cuda-python>=12.8",
+      "protobuf<7,>=6.30.2",
+      "nvidia-cuda-nvdisasm<14,>=13.3",
+      "nvidia-cutlass-dsl-libs-core==4.6.0"
+    ],
+    "requires_python": ">=3.10",
+    "version": "4.6.0"
+  },
+  "nvidia-cutlass-dsl-libs-core": {
+    "requires_dist": [
+      "numpy",
+      "typing-extensions>=4.10.0",
+      "cuda-python>=12.8",
+      "protobuf<7,>=6.30.2",
+      "nvidia-cuda-nvdisasm<14,>=13.3"
+    ],
+    "requires_python": ">=3.10",
+    "version": "4.6.0"
+  },
+  "nvidia-cutlass-dsl-libs-cu12": {
+    "requires_dist": [
+      "numpy",
+      "typing-extensions>=4.10.0",
+      "cuda-python>=12.8",
+      "protobuf<7,>=6.30.2",
+      "nvidia-cuda-nvdisasm<14,>=13.3",
+      "nvidia-cutlass-dsl-libs-base==4.6.0"
+    ],
+    "requires_python": ">=3.10",
+    "version": "4.6.0"
+  },
+  "nvidia-cutlass-dsl-libs-cu13": {
+    "requires_dist": [
+      "numpy",
+      "typing-extensions>=4.10.0",
+      "cuda-python>=12.8",
+      "protobuf<7,>=6.30.2",
+      "nvidia-cuda-nvdisasm<14,>=13.3",
+      "nvidia-cutlass-dsl-libs-base==4.6.0"
+    ],
+    "requires_python": ">=3.10",
+    "version": "4.6.0"
+  },
+  "nvidia-ml-py": {
+    "requires_dist": null,
+    "requires_python": null,
+    "version": "13.615.71"
+  },
+  "nvidia-nccl-cu13": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "2.29.7"
+  },
+  "nvidia-nvjitlink": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "13.0.88"
+  },
+  "nvidia-nvshmem-cu13": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "3.4.5"
+  },
+  "nvidia-nvtx": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "13.0.85"
+  },
+  "nvidia-nvvm": {
+    "requires_dist": null,
+    "requires_python": ">=3",
+    "version": "13.4.92"
+  },
+  "nvtx": {
+    "requires_dist": [
+      "pytest; extra == \"test\"",
+      "setuptools; extra == \"test\"",
+      "sphinx; extra == \"docs\"",
+      "nvidia_sphinx_theme; extra == \"docs\""
+    ],
+    "requires_python": null,
+    "version": "0.2.15"
+  },
+  "openai": {
+    "requires_dist": [
+      "anyio<5,>=3.5.0",
+      "distro<2,>=1.7.0",
+      "httpx<1,>=0.23.0",
+      "jiter<1,>=0.10.0",
+      "pydantic<3,>=1.9.0",
+      "sniffio",
+      "tqdm>4",
+      "typing-extensions<5,>=4.14",
+      "aiohttp; extra == \"aiohttp\"",
+      "httpx-aiohttp>=0.1.9; extra == \"aiohttp\"",
+      "botocore<1.43,>=1.40.0; python_version < \"3.10\" and extra == \"bedrock\"",
+      "botocore<2,>=1.40.0; python_version >= \"3.10\" and extra == \"bedrock\"",
+      "numpy>=1; extra == \"datalib\"",
+      "pandas-stubs>=1.1.0.11; extra == \"datalib\"",
+      "pandas>=1.2.3; extra == \"datalib\"",
+      "websockets<16,>=13; extra == \"realtime\"",
+      "numpy>=2.0.2; extra == \"voice-helpers\"",
+      "sounddevice>=0.5.1; extra == \"voice-helpers\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "2.44.0"
+  },
+  "openai-harmony": {
+    "requires_dist": [
+      "pydantic>=2.11.7",
+      "uvicorn; extra == \"demo\"",
+      "fastapi; extra == \"demo\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "0.0.4"
+  },
+  "opencv-python-headless": {
+    "requires_dist": [
+      "numpy<2.0; python_version < \"3.9\"",
+      "numpy>=2; python_version >= \"3.9\""
+    ],
+    "requires_python": ">=3.6",
+    "version": "4.13.0.90"
+  },
+  "opentelemetry-api": {
+    "requires_dist": [
+      "importlib-metadata<8.8.0,>=6.0",
+      "typing-extensions>=4.5.0"
+    ],
+    "requires_python": ">=3.9",
+    "version": "1.35.0"
+  },
+  "opentelemetry-exporter-otlp": {
+    "requires_dist": [
+      "opentelemetry-exporter-otlp-proto-grpc==1.35.0",
+      "opentelemetry-exporter-otlp-proto-http==1.35.0"
+    ],
+    "requires_python": ">=3.9",
+    "version": "1.35.0"
+  },
+  "opentelemetry-exporter-otlp-proto-common": {
+    "requires_dist": [
+      "opentelemetry-proto==1.35.0"
+    ],
+    "requires_python": ">=3.9",
+    "version": "1.35.0"
+  },
+  "opentelemetry-exporter-otlp-proto-grpc": {
+    "requires_dist": [
+      "googleapis-common-protos~=1.57",
+      "grpcio<2.0.0,>=1.63.2; python_version < \"3.13\"",
+      "grpcio<2.0.0,>=1.66.2; python_version >= \"3.13\"",
+      "opentelemetry-api~=1.15",
+      "opentelemetry-exporter-otlp-proto-common==1.35.0",
+      "opentelemetry-proto==1.35.0",
+      "opentelemetry-sdk~=1.35.0",
+      "typing-extensions>=4.6.0"
+    ],
+    "requires_python": ">=3.9",
+    "version": "1.35.0"
+  },
+  "opentelemetry-exporter-otlp-proto-http": {
+    "requires_dist": [
+      "googleapis-common-protos~=1.52",
+      "opentelemetry-api~=1.15",
+      "opentelemetry-exporter-otlp-proto-common==1.35.0",
+      "opentelemetry-proto==1.35.0",
+      "opentelemetry-sdk~=1.35.0",
+      "requests~=2.7",
+      "typing-extensions>=4.5.0"
+    ],
+    "requires_python": ">=3.9",
+    "version": "1.35.0"
+  },
+  "opentelemetry-proto": {
+    "requires_dist": [
+      "protobuf<7.0,>=5.0"
+    ],
+    "requires_python": ">=3.9",
+    "version": "1.35.0"
+  },
+  "opentelemetry-sdk": {
+    "requires_dist": [
+      "opentelemetry-api==1.35.0",
+      "opentelemetry-semantic-conventions==0.56b0",
+      "typing-extensions>=4.5.0"
+    ],
+    "requires_python": ">=3.9",
+    "version": "1.35.0"
+  },
+  "opentelemetry-semantic-conventions": {
+    "requires_dist": [
+      "opentelemetry-api==1.35.0",
+      "typing-extensions>=4.5.0"
+    ],
+    "requires_python": ">=3.9",
+    "version": "0.56b0"
+  },
+  "opentelemetry-semantic-conventions-ai": {
+    "requires_dist": null,
+    "requires_python": "<4,>=3.9",
+    "version": "0.4.13"
+  },
+  "outlines-core": {
+    "requires_dist": [
+      "pre-commit; extra == \"test\"",
+      "pydantic; extra == \"test\"",
+      "pytest; extra == \"test\"",
+      "pytest-benchmark; extra == \"test\"",
+      "pytest-cov; extra == \"test\"",
+      "pytest-mock; extra == \"test\"",
+      "coverage[toml]>=5.1; extra == \"test\"",
+      "diff-cover; extra == \"test\"",
+      "numpy; extra == \"test\"",
+      "torch; extra == \"test\"",
+      "numba; extra == \"test\"",
+      "scipy; extra == \"test\"",
+      "asv; extra == \"test\"",
+      "psutil; extra == \"test\"",
+      "maturin[patchelf]; extra == \"test\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "0.2.14"
+  },
+  "packaging": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "24.2"
+  },
+  "partial-json-parser": {
+    "requires_dist": [
+      "rich; extra == \"playground\""
+    ],
+    "requires_python": ">=3.6",
+    "version": "0.2.1.1.post7"
+  },
+  "pillow": {
+    "requires_dist": [
+      "furo; extra == \"docs\"",
+      "olefile; extra == \"docs\"",
+      "sphinx>=7.3; extra == \"docs\"",
+      "sphinx-copybutton; extra == \"docs\"",
+      "sphinx-inline-tabs; extra == \"docs\"",
+      "sphinxext-opengraph; extra == \"docs\"",
+      "olefile; extra == \"fpx\"",
+      "olefile; extra == \"mic\"",
+      "check-manifest; extra == \"tests\"",
+      "coverage; extra == \"tests\"",
+      "defusedxml; extra == \"tests\"",
+      "markdown2; extra == \"tests\"",
+      "olefile; extra == \"tests\"",
+      "packaging; extra == \"tests\"",
+      "pyroma; extra == \"tests\"",
+      "pytest; extra == \"tests\"",
+      "pytest-cov; extra == \"tests\"",
+      "pytest-timeout; extra == \"tests\"",
+      "typing-extensions; python_version < \"3.10\" and extra == \"typing\"",
+      "defusedxml; extra == \"xmp\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "10.4.0"
+  },
+  "prometheus-client": {
+    "requires_dist": [
+      "twisted; extra == \"twisted\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "0.22.0"
+  },
+  "prometheus-fastapi-instrumentator": {
+    "requires_dist": [
+      "prometheus-client<1.0.0,>=0.8.0",
+      "starlette<2.0.0,>=1.0.0"
+    ],
+    "requires_python": ">=3.10",
+    "version": "8.0.2"
+  },
+  "propcache": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "0.2.0"
+  },
+  "protobuf": {
+    "requires_dist": null,
+    "requires_python": ">=3.9",
+    "version": "6.33.6"
+  },
+  "psutil": {
+    "requires_dist": [
+      "black; extra == \"dev\"",
+      "check-manifest; extra == \"dev\"",
+      "coverage; extra == \"dev\"",
+      "packaging; extra == \"dev\"",
+      "pylint; extra == \"dev\"",
+      "pyperf; extra == \"dev\"",
+      "pypinfo; extra == \"dev\"",
+      "pytest-cov; extra == \"dev\"",
+      "requests; extra == \"dev\"",
+      "rstcheck; extra == \"dev\"",
+      "ruff; extra == \"dev\"",
+      "sphinx; extra == \"dev\"",
+      "sphinx_rtd_theme; extra == \"dev\"",
+      "toml-sort; extra == \"dev\"",
+      "twine; extra == \"dev\"",
+      "virtualenv; extra == \"dev\"",
+      "wheel; extra == \"dev\"",
+      "pytest; extra == \"test\"",
+      "pytest-xdist; extra == \"test\"",
+      "setuptools; extra == \"test\""
+    ],
+    "requires_python": "!=3.0.*,!=3.1.*,!=3.2.*,!=3.3.*,!=3.4.*,!=3.5.*,>=2.7",
+    "version": "6.1.0"
+  },
+  "py-cpuinfo": {
+    "requires_dist": null,
+    "requires_python": "",
+    "version": "9.0.0"
+  },
+  "pybase64": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "1.4.3"
+  },
+  "pycountry": {
+    "requires_dist": [
+      "importlib-resources>5.12.0; python_version < \"3.9\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "24.6.1"
+  },
+  "pycparser": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "2.22"
+  },
+  "pydantic": {
+    "requires_dist": [
+      "annotated-types>=0.6.0",
+      "pydantic-core==2.41.1",
+      "typing-extensions>=4.14.1",
+      "typing-inspection>=0.4.2",
+      "email-validator>=2.0.0; extra == \"email\"",
+      "tzdata; (python_version >= \"3.9\" and platform_system == \"Windows\") and extra == \"timezone\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "2.12.0"
+  },
+  "pydantic-core": {
+    "requires_dist": [
+      "typing-extensions>=4.14.1"
+    ],
+    "requires_python": ">=3.9",
+    "version": "2.41.1"
+  },
+  "pydantic-extra-types": {
+    "requires_dist": [
+      "pydantic>=2.5.2",
+      "typing-extensions",
+      "pendulum<4.0.0,>=3.0.0; extra == \"all\"",
+      "phonenumbers<10,>=8; extra == \"all\"",
+      "pycountry>=23; extra == \"all\"",
+      "pymongo<5.0.0,>=4.0.0; extra == \"all\"",
+      "python-ulid<2,>=1; python_version < \"3.9\" and extra == \"all\"",
+      "python-ulid<4,>=1; python_version >= \"3.9\" and extra == \"all\"",
+      "pytz>=2024.1; extra == \"all\"",
+      "semver>=3.0.2; extra == \"all\"",
+      "semver~=3.0.2; extra == \"all\"",
+      "tzdata>=2024.1; extra == \"all\"",
+      "pendulum<4.0.0,>=3.0.0; extra == \"pendulum\"",
+      "phonenumbers<10,>=8; extra == \"phonenumbers\"",
+      "pycountry>=23; extra == \"pycountry\"",
+      "python-ulid<2,>=1; python_version < \"3.9\" and extra == \"python-ulid\"",
+      "python-ulid<4,>=1; python_version >= \"3.9\" and extra == \"python-ulid\"",
+      "semver>=3.0.2; extra == \"semver\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "2.10.5"
+  },
+  "pydantic-settings": {
+    "requires_dist": [
+      "pydantic>=2.7.0",
+      "python-dotenv>=0.21.0",
+      "typing-inspection>=0.4.0",
+      "boto3>=1.35.0; extra == \"aws-secrets-manager\"",
+      "types-boto3[secretsmanager]; extra == \"aws-secrets-manager\"",
+      "azure-identity>=1.16.0; extra == \"azure-key-vault\"",
+      "azure-keyvault-secrets>=4.8.0; extra == \"azure-key-vault\"",
+      "google-cloud-secret-manager>=2.23.1; extra == \"gcp-secret-manager\"",
+      "tomli>=2.0.1; extra == \"toml\"",
+      "pyyaml>=6.0.1; extra == \"yaml\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "2.14.2"
+  },
+  "pyelftools": {
+    "requires_dist": null,
+    "requires_python": ">=3.10",
+    "version": "0.33"
+  },
+  "pygments": {
+    "requires_dist": [
+      "colorama>=0.4.6; extra == \"windows-terminal\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "2.18.0"
+  },
+  "pyjwt": {
+    "requires_dist": [
+      "cryptography>=3.4.0; extra == \"crypto\"",
+      "coverage[toml]==7.10.7; extra == \"dev\"",
+      "cryptography>=3.4.0; extra == \"dev\"",
+      "pre-commit; extra == \"dev\"",
+      "pytest<9.0.0,>=8.4.2; extra == \"dev\"",
+      "sphinx; extra == \"dev\"",
+      "sphinx-rtd-theme; extra == \"dev\"",
+      "zope.interface; extra == \"dev\"",
+      "sphinx; extra == \"docs\"",
+      "sphinx-rtd-theme; extra == \"docs\"",
+      "zope.interface; extra == \"docs\"",
+      "coverage[toml]==7.10.7; extra == \"tests\"",
+      "pytest<9.0.0,>=8.4.2; extra == \"tests\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "2.11.0"
+  },
+  "pynvvideocodec": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "2.0.4"
+  },
+  "python-dotenv": {
+    "requires_dist": [
+      "click>=5.0; extra == \"cli\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "1.2.2"
+  },
+  "python-json-logger": {
+    "requires_dist": [
+      "orjson; implementation_name != \"pypy\" and extra == \"dev\"",
+      "msgspec; implementation_name != \"pypy\" and extra == \"dev\"",
+      "validate-pyproject[all]; extra == \"dev\"",
+      "black; extra == \"dev\"",
+      "pylint; extra == \"dev\"",
+      "mypy; extra == \"dev\"",
+      "pytest; extra == \"dev\"",
+      "freezegun; extra == \"dev\"",
+      "tzdata; extra == \"dev\"",
+      "build; extra == \"dev\"",
+      "mkdocs; extra == \"dev\"",
+      "mkdocs-material>=8.5; extra == \"dev\"",
+      "mkdocs-awesome-pages-plugin; extra == \"dev\"",
+      "mdx_truly_sane_lists; extra == \"dev\"",
+      "mkdocstrings[python]; extra == \"dev\"",
+      "mkdocs-gen-files; extra == \"dev\"",
+      "mkdocs-literate-nav; extra == \"dev\"",
+      "mike; extra == \"dev\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "4.1.0"
+  },
+  "python-multipart": {
+    "requires_dist": null,
+    "requires_python": ">=3.10",
+    "version": "0.0.32"
+  },
+  "pyyaml": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "6.0.2"
+  },
+  "pyzmq": {
+    "requires_dist": [
+      "cffi; implementation_name == \"pypy\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "27.1.0"
+  },
+  "quack-kernels": {
+    "requires_dist": [
+      "nvidia-cutlass-dsl==4.6.0",
+      "torch",
+      "apache-tvm-ffi<0.2,>=0.1.6",
+      "torch-c-dlpack-ext",
+      "einops",
+      "nvidia-cutlass-dsl[cu13]==4.6.0; extra == \"cu13\"",
+      "nvidia-matmul-heuristics; extra == \"heuristics\"",
+      "jax; extra == \"jax\"",
+      "jax-tvm-ffi; extra == \"jax\"",
+      "pandas; extra == \"bench\"",
+      "pre-commit; extra == \"dev\"",
+      "pytest; extra == \"dev\"",
+      "pytest-xdist; extra == \"dev\"",
+      "ruff; extra == \"dev\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.6.1"
+  },
+  "referencing": {
+    "requires_dist": [
+      "attrs>=22.2.0",
+      "rpds-py>=0.7.0"
+    ],
+    "requires_python": ">=3.8",
+    "version": "0.35.1"
+  },
+  "regex": {
+    "requires_dist": null,
+    "requires_python": ">=3.10",
+    "version": "2026.2.28"
+  },
+  "requests": {
+    "requires_dist": [
+      "charset-normalizer<4,>=2",
+      "idna<4,>=2.5",
+      "urllib3<3,>=1.21.1",
+      "certifi>=2017.4.17",
+      "PySocks!=1.5.7,>=1.5.6; extra == \"socks\"",
+      "chardet<6,>=3.0.2; extra == \"use-chardet-on-py3\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "2.32.3"
+  },
+  "rich": {
+    "requires_dist": [
+      "typing-extensions<5.0,>=4.0.0; python_version < \"3.11\"",
+      "pygments<3.0.0,>=2.13.0",
+      "ipywidgets<9,>=7.5.1; extra == \"jupyter\"",
+      "markdown-it-py>=2.2.0"
+    ],
+    "requires_python": ">=3.8.0",
+    "version": "13.9.4"
+  },
+  "rich-toolkit": {
+    "requires_dist": [
+      "click>=8.1.7",
+      "rich>=13.7.1",
+      "typing-extensions>=4.12.2"
+    ],
+    "requires_python": ">=3.8",
+    "version": "0.20.1"
+  },
+  "rignore": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "0.7.6"
+  },
+  "rpds-py": {
+    "requires_dist": null,
+    "requires_python": ">=3.8",
+    "version": "0.20.1"
+  },
+  "safetensors": {
+    "requires_dist": [
+      "safetensors[torch]; extra == \"all\"",
+      "safetensors[numpy]; extra == \"all\"",
+      "safetensors[jax]; extra == \"all\"",
+      "safetensors[paddlepaddle]; extra == \"all\"",
+      "safetensors[convert]; extra == \"all\"",
+      "safetensors[quality]; extra == \"all\"",
+      "safetensors[testing]; extra == \"all\"",
+      "safetensors[torch]; extra == \"convert\"",
+      "huggingface-hub>=1.4; extra == \"convert\"",
+      "safetensors[all]; extra == \"dev\"",
+      "safetensors[pinned-tf]; extra == \"dev\"",
+      "safetensors[numpy]; extra == \"jax\"",
+      "flax>=0.6.3; extra == \"jax\"",
+      "jax>=0.3.25; extra == \"jax\"",
+      "jaxlib>=0.3.25; extra == \"jax\"",
+      "mlx>=0.0.9; extra == \"mlx\"",
+      "numpy>=1.24.6; extra == \"numpy\"",
+      "safetensors[numpy]; extra == \"paddlepaddle\"",
+      "paddlepaddle>=2.4.1; extra == \"paddlepaddle\"",
+      "safetensors[numpy]; extra == \"pinned-tf\"",
+      "tensorflow==2.18.0; extra == \"pinned-tf\"",
+      "ruff; extra == \"quality\"",
+      "safetensors[numpy]; extra == \"tensorflow\"",
+      "tensorflow>=2.11.0; extra == \"tensorflow\"",
+      "safetensors[numpy]; extra == \"testing\"",
+      "h5py>=3.7.0; extra == \"testing\"",
+      "setuptools-rust>=1.12.0; extra == \"testing\"",
+      "pytest>=9.0; extra == \"testing\"",
+      "pytest-benchmark>=5.2; extra == \"testing\"",
+      "hypothesis>=6.70.2; extra == \"testing\"",
+      "fsspec>=2024.6.0; extra == \"testing\"",
+      "s3fs>=2024.6.0; extra == \"testing\"",
+      "safetensors[numpy]; extra == \"tf-nightly\"",
+      "tf-nightly; extra == \"tf-nightly\"",
+      "safetensors[numpy]; extra == \"torch\"",
+      "torch>=2.4; extra == \"torch\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.8.0"
+  },
+  "sentencepiece": {
+    "requires_dist": [
+      "pytest; extra == \"test\"",
+      "test; extra == \"testpaths\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "0.2.1"
+  },
+  "sentry-sdk": {
+    "requires_dist": [
+      "urllib3>=1.26.11",
+      "certifi",
+      "aiohttp>=3.5; extra == \"aiohttp\"",
+      "anthropic>=0.16; extra == \"anthropic\"",
+      "arq>=0.23; extra == \"arq\"",
+      "asyncpg>=0.23; extra == \"asyncpg\"",
+      "apache-beam>=2.12; extra == \"beam\"",
+      "bottle>=0.12.13; extra == \"bottle\"",
+      "celery>=3; extra == \"celery\"",
+      "celery-redbeat>=2; extra == \"celery-redbeat\"",
+      "chalice>=1.16.0; extra == \"chalice\"",
+      "clickhouse-driver>=0.2.0; extra == \"clickhouse-driver\"",
+      "django>=1.8; extra == \"django\"",
+      "falcon>=1.4; extra == \"falcon\"",
+      "fastapi>=0.79.0; extra == \"fastapi\"",
+      "flask>=0.11; extra == \"flask\"",
+      "blinker>=1.1; extra == \"flask\"",
+      "markupsafe; extra == \"flask\"",
+      "grpcio>=1.21.1; extra == \"grpcio\"",
+      "protobuf>=3.8.0; extra == \"grpcio\"",
+      "httpcore[http2]==1.*; extra == \"http2\"",
+      "httpcore[asyncio]==1.*; extra == \"asyncio\"",
+      "httpx>=0.16.0; extra == \"httpx\"",
+      "huey>=2; extra == \"huey\"",
+      "huggingface_hub>=0.22; extra == \"huggingface-hub\"",
+      "langchain>=0.0.210; extra == \"langchain\"",
+      "langgraph>=0.6.6; extra == \"langgraph\"",
+      "launchdarkly-server-sdk>=9.8.0; extra == \"launchdarkly\"",
+      "litellm!=1.82.7,!=1.82.8,>=1.77.5; extra == \"litellm\"",
+      "litestar>=2.0.0; extra == \"litestar\"",
+      "loguru>=0.5; extra == \"loguru\"",
+      "mcp>=1.15.0; extra == \"mcp\"",
+      "openai>=1.0.0; extra == \"openai\"",
+      "tiktoken>=0.3.0; extra == \"openai\"",
+      "openfeature-sdk>=0.7.1; extra == \"openfeature\"",
+      "opentelemetry-distro>=0.35b0; extra == \"opentelemetry\"",
+      "opentelemetry-distro; extra == \"opentelemetry-experimental\"",
+      "opentelemetry-distro[otlp]>=0.35b0; extra == \"opentelemetry-otlp\"",
+      "pure_eval; extra == \"pure-eval\"",
+      "executing; extra == \"pure-eval\"",
+      "asttokens; extra == \"pure-eval\"",
+      "pydantic-ai>=1.0.0; extra == \"pydantic-ai\"",
+      "pymongo>=3.1; extra == \"pymongo\"",
+      "pyspark>=2.4.4; extra == \"pyspark\"",
+      "quart>=0.16.1; extra == \"quart\"",
+      "blinker>=1.1; extra == \"quart\"",
+      "rq>=0.6; extra == \"rq\"",
+      "sanic>=0.8; extra == \"sanic\"",
+      "sqlalchemy>=1.2; extra == \"sqlalchemy\"",
+      "starlette>=0.19.1; extra == \"starlette\"",
+      "starlite>=1.48; extra == \"starlite\"",
+      "statsig>=0.55.3; extra == \"statsig\"",
+      "tornado>=6; extra == \"tornado\"",
+      "UnleashClient>=6.0.1; extra == \"unleash\"",
+      "google-genai>=1.29.0; extra == \"google-genai\""
+    ],
+    "requires_python": ">=3.6",
+    "version": "2.63.0"
+  },
+  "setproctitle": {
+    "requires_dist": [
+      "pytest; extra == \"test\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "1.3.7"
+  },
+  "setuptools": {
+    "requires_dist": [
+      "pytest!=8.1.*,>=6; extra == \"test\"",
+      "virtualenv>=13.0.0; extra == \"test\"",
+      "wheel>=0.44.0; extra == \"test\"",
+      "pip>=19.1; extra == \"test\"",
+      "packaging>=24.2; extra == \"test\"",
+      "jaraco.envs>=2.2; extra == \"test\"",
+      "pytest-xdist>=3; extra == \"test\"",
+      "jaraco.path>=3.7.2; extra == \"test\"",
+      "build[virtualenv]>=1.0.3; extra == \"test\"",
+      "filelock>=3.4.0; extra == \"test\"",
+      "ini2toml[lite]>=0.14; extra == \"test\"",
+      "tomli-w>=1.0.0; extra == \"test\"",
+      "pytest-timeout; extra == \"test\"",
+      "pytest-perf; sys_platform != \"cygwin\" and extra == \"test\"",
+      "jaraco.develop>=7.21; (python_version >= \"3.9\" and sys_platform != \"cygwin\") and extra == \"test\"",
+      "pytest-home>=0.5; extra == \"test\"",
+      "pytest-subprocess; extra == \"test\"",
+      "pyproject-hooks!=1.1; extra == \"test\"",
+      "jaraco.test>=5.5; extra == \"test\"",
+      "sphinx>=3.5; extra == \"doc\"",
+      "jaraco.packaging>=9.3; extra == \"doc\"",
+      "rst.linker>=1.9; extra == \"doc\"",
+      "furo; extra == \"doc\"",
+      "sphinx-lint; extra == \"doc\"",
+      "jaraco.tidelift>=1.4; extra == \"doc\"",
+      "pygments-github-lexers==0.0.5; extra == \"doc\"",
+      "sphinx-favicon; extra == \"doc\"",
+      "sphinx-inline-tabs; extra == \"doc\"",
+      "sphinx-reredirects; extra == \"doc\"",
+      "sphinxcontrib-towncrier; extra == \"doc\"",
+      "sphinx-notfound-page<2,>=1; extra == \"doc\"",
+      "pyproject-hooks!=1.1; extra == \"doc\"",
+      "towncrier<24.7; extra == \"doc\"",
+      "packaging>=24.2; extra == \"core\"",
+      "more_itertools>=8.8; extra == \"core\"",
+      "jaraco.text>=3.7; extra == \"core\"",
+      "importlib_metadata>=6; python_version < \"3.10\" and extra == \"core\"",
+      "tomli>=2.0.1; python_version < \"3.11\" and extra == \"core\"",
+      "wheel>=0.43.0; extra == \"core\"",
+      "platformdirs>=4.2.2; extra == \"core\"",
+      "jaraco.functools>=4; extra == \"core\"",
+      "more_itertools; extra == \"core\"",
+      "pytest-checkdocs>=2.4; extra == \"check\"",
+      "pytest-ruff>=0.2.1; sys_platform != \"cygwin\" and extra == \"check\"",
+      "ruff>=0.8.0; sys_platform != \"cygwin\" and extra == \"check\"",
+      "pytest-cov; extra == \"cover\"",
+      "pytest-enabler>=2.2; extra == \"enabler\"",
+      "pytest-mypy; extra == \"type\"",
+      "mypy==1.14.*; extra == \"type\"",
+      "importlib_metadata>=7.0.2; python_version < \"3.10\" and extra == \"type\"",
+      "jaraco.develop>=7.21; sys_platform != \"cygwin\" and extra == \"type\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "77.0.3"
+  },
+  "shellingham": {
+    "requires_dist": null,
+    "requires_python": ">=3.7",
+    "version": "1.5.4"
+  },
+  "six": {
+    "requires_dist": null,
+    "requires_python": ">=2.7, !=3.0.*, !=3.1.*, !=3.2.*",
+    "version": "1.16.0"
+  },
+  "sniffio": {
+    "requires_dist": null,
+    "requires_python": ">=3.7",
+    "version": "1.3.1"
+  },
+  "sse-starlette": {
+    "requires_dist": [
+      "starlette>=0.49.1",
+      "anyio>=4.7.0",
+      "uvicorn>=0.34.0; extra == \"examples\"",
+      "fastapi>=0.115.12; extra == \"examples\"",
+      "pydantic>=2; extra == \"examples\"",
+      "sqlalchemy[asyncio]>=2.0.41; extra == \"examples-db\"",
+      "aiosqlite>=0.21.0; extra == \"examples-db\"",
+      "uvicorn>=0.34.0; extra == \"uvicorn\"",
+      "granian>=2.3.1; extra == \"granian\"",
+      "daphne>=4.2.0; extra == \"daphne\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "3.4.5"
+  },
+  "starlette": {
+    "requires_dist": [
+      "anyio<5,>=3.6.2",
+      "typing-extensions>=4.10.0; python_version < \"3.13\"",
+      "httpx2>=2.0.0; extra == \"full\"",
+      "httpx<0.29.0,>=0.27.0; extra == \"full\"",
+      "itsdangerous; extra == \"full\"",
+      "jinja2; extra == \"full\"",
+      "python-multipart>=0.0.18; extra == \"full\"",
+      "pyyaml; extra == \"full\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "1.3.1"
+  },
+  "supervisor": {
+    "requires_dist": [
+      "pytest; extra == \"test\"",
+      "pytest-cov; extra == \"test\""
+    ],
+    "requires_python": null,
+    "version": "4.3.0"
+  },
+  "sympy": {
+    "requires_dist": [
+      "mpmath<1.4,>=1.1.0",
+      "pytest>=7.1.0; extra == \"dev\"",
+      "hypothesis>=6.70.0; extra == \"dev\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "1.13.3"
+  },
+  "tabulate": {
+    "requires_dist": [
+      "wcwidth ; extra == 'widechars'"
+    ],
+    "requires_python": ">=3.7",
+    "version": "0.9.0"
+  },
+  "tiktoken": {
+    "requires_dist": [
+      "regex>=2022.1.18",
+      "requests>=2.26.0",
+      "blobfile>=2; extra == \"blobfile\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "0.12.0"
+  },
+  "tilelang": {
+    "requires_dist": [
+      "apache-tvm-ffi<=0.1.11,>=0.1.10",
+      "torch-c-dlpack-ext; python_version < \"3.14\"",
+      "cloudpickle",
+      "ml-dtypes",
+      "numpy>=1.23.5",
+      "psutil",
+      "torch",
+      "torch>=2.4; platform_system == \"Darwin\"",
+      "setuptools; platform_system == \"Darwin\"",
+      "tqdm>=4.62.3",
+      "typing-extensions>=4.10.0",
+      "z3-solver<4.15.5,>=4.13.0",
+      "ml-dtypes>=0.5.1; extra == \"fp4\"",
+      "matplotlib; extra == \"vis\"",
+      "torch; extra == \"nvcc\"",
+      "nvidia-cuda-nvcc>=13.0.48; extra == \"nvcc\"",
+      "nvidia-cuda-cccl>=13.0.50; extra == \"nvcc\"",
+      "nvidia-cuda-nvrtc>=13; platform_system == \"Windows\" and extra == \"nvcc\"",
+      "nvidia-curand>=10.4; platform_system == \"Windows\" and extra == \"nvcc\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.1.12"
+  },
+  "tokenizers": {
+    "requires_dist": [
+      "huggingface-hub<2.0,>=0.16.4",
+      "pytest; extra == \"testing\"",
+      "pytest-asyncio; extra == \"testing\"",
+      "requests; extra == \"testing\"",
+      "numpy; extra == \"testing\"",
+      "datasets; extra == \"testing\"",
+      "ruff; extra == \"testing\"",
+      "ty; extra == \"testing\"",
+      "sphinx; extra == \"docs\"",
+      "sphinx-rtd-theme; extra == \"docs\"",
+      "setuptools-rust; extra == \"docs\"",
+      "tokenizers[testing]; extra == \"dev\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "0.22.2"
+  },
+  "tokenspeed-mla": {
+    "requires_dist": [
+      "apache-tvm-ffi<=0.1.11,>=0.1.5",
+      "nvidia-cutlass-dsl",
+      "tokenspeed-triton>=3.7.10.post20260531",
+      "torch"
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.1.8"
+  },
+  "tokenspeed-triton": {
+    "requires_dist": [
+      "importlib-metadata; python_version < \"3.10\""
+    ],
+    "requires_python": "<3.15,>=3.10",
+    "version": "3.8.10.post20260920"
+  },
+  "torch": {
+    "requires_dist": [
+      "filelock",
+      "typing-extensions>=4.10.0",
+      "setuptools>=77.0.3",
+      "sympy>=1.13.3",
+      "networkx>=2.5.1",
+      "jinja2",
+      "fsspec>=0.8.5",
+      "cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == \"Linux\"",
+      "cuda-bindings<14,>=13.0.3; platform_system == \"Linux\" and python_version < \"3.15\"",
+      "nvidia-cudnn-cu13==9.20.0.48; platform_system == \"Linux\"",
+      "nvidia-cusparselt-cu13==0.8.1; platform_system == \"Linux\"",
+      "nvidia-nccl-cu13==2.29.7; platform_system == \"Linux\"",
+      "nvidia-nvshmem-cu13==3.4.5; platform_system == \"Linux\"",
+      "triton==3.7.1; platform_system == \"Linux\" and python_version < \"3.15\"",
+      "optree>=0.13.0; extra == \"optree\"",
+      "opt-einsum>=3.3; extra == \"opt-einsum\"",
+      "pyyaml; extra == \"pyyaml\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "2.13.0"
+  },
+  "torch-c-dlpack-ext": {
+    "requires_dist": [
+      "torch"
+    ],
+    "requires_python": ">=3.9",
+    "version": "0.1.5"
+  },
+  "torchaudio": {
+    "requires_dist": null,
+    "requires_python": null,
+    "version": "2.11.0"
+  },
+  "torchcodec": {
+    "requires_dist": [
+      "numpy; extra == \"dev\"",
+      "pytest; extra == \"dev\"",
+      "pillow; extra == \"dev\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.14.0"
+  },
+  "torchvision": {
+    "requires_dist": [
+      "numpy",
+      "torch==2.13.0",
+      "pillow!=8.3.*,>=5.3.0",
+      "gdown>=4.7.3; extra == \"gdown\"",
+      "scipy; extra == \"scipy\""
+    ],
+    "requires_python": "!=3.14.1,>=3.10",
+    "version": "0.28.0"
+  },
+  "tqdm": {
+    "requires_dist": [
+      "colorama; platform_system == \"Windows\"",
+      "importlib_metadata; python_version < \"3.8\"",
+      "pytest>=6; extra == \"dev\"",
+      "pytest-cov; extra == \"dev\"",
+      "pytest-timeout; extra == \"dev\"",
+      "pytest-asyncio>=0.24; extra == \"dev\"",
+      "nbval; extra == \"dev\"",
+      "requests; extra == \"discord\"",
+      "slack-sdk; extra == \"slack\"",
+      "requests; extra == \"telegram\"",
+      "ipywidgets>=6; extra == \"notebook\""
+    ],
+    "requires_python": ">=3.7",
+    "version": "4.67.3"
+  },
+  "transformers": {
+    "requires_dist": [
+      "huggingface-hub<2.0,>=1.5.0",
+      "numpy>=1.17",
+      "packaging>=20.0",
+      "pyyaml>=5.1",
+      "regex>=2025.10.22",
+      "tokenizers<=0.23.0,>=0.22.0",
+      "typer",
+      "safetensors>=0.8.0",
+      "tqdm>=4.60",
+      "torch>=2.4; extra == \"torch\"",
+      "accelerate>=1.1.0; extra == \"torch\"",
+      "torchvision; extra == \"vision\"",
+      "Pillow<=15.0,>=10.0.1; extra == \"vision\"",
+      "torchaudio; extra == \"audio\"",
+      "librosa; extra == \"audio\"",
+      "pyctcdecode>=0.4.0; extra == \"audio\"",
+      "phonemizer; extra == \"audio\"",
+      "av; extra == \"video\"",
+      "timm>=1.0.23; extra == \"timm\"",
+      "datasets>=2.15.0; extra == \"quality\"",
+      "ruff==0.14.10; extra == \"quality\"",
+      "GitPython<3.1.19; extra == \"quality\"",
+      "urllib3<2.0.0; extra == \"quality\"",
+      "libcst; extra == \"quality\"",
+      "rich; extra == \"quality\"",
+      "ty==0.0.20; extra == \"quality\"",
+      "tomli; extra == \"quality\"",
+      "transformers-mlinter==0.1.2; extra == \"quality\"",
+      "hf-doc-builder; extra == \"docs\"",
+      "kernels<0.16,>=0.15.2; extra == \"kernels\"",
+      "sentencepiece!=0.1.92,>=0.1.91; extra == \"sentencepiece\"",
+      "protobuf; extra == \"sentencepiece\"",
+      "tiktoken; extra == \"tiktoken\"",
+      "blobfile; extra == \"tiktoken\"",
+      "mistral-common[image]>=1.11.5; extra == \"mistral-common\"",
+      "jinja2>=3.1.0; extra == \"chat-template\"",
+      "scikit-learn; extra == \"sklearn\"",
+      "accelerate>=1.1.0; extra == \"accelerate\"",
+      "faiss-cpu; extra == \"retrieval\"",
+      "datasets>=2.15.0; extra == \"retrieval\"",
+      "sagemaker>=2.31.0; extra == \"sagemaker\"",
+      "deepspeed>=0.9.3; extra == \"deepspeed\"",
+      "accelerate>=1.1.0; extra == \"deepspeed\"",
+      "optuna; extra == \"optuna\"",
+      "kernels<0.16,>=0.15.2; extra == \"integrations\"",
+      "optuna; extra == \"integrations\"",
+      "codecarbon>=2.8.1; extra == \"integrations\"",
+      "ray[tune]>=2.7.0; extra == \"integrations\"",
+      "ray[tune]>=2.7.0; extra == \"ray\"",
+      "codecarbon>=2.8.1; extra == \"codecarbon\"",
+      "openai>=1.98.0; extra == \"serving\"",
+      "pydantic>=2; extra == \"serving\"",
+      "uvicorn; extra == \"serving\"",
+      "fastapi; extra == \"serving\"",
+      "starlette; extra == \"serving\"",
+      "rich; extra == \"serving\"",
+      "torch>=2.4; extra == \"serving\"",
+      "accelerate>=1.1.0; extra == \"serving\"",
+      "num2words; extra == \"num2words\"",
+      "optimum-benchmark>=0.3.0; extra == \"benchmark\"",
+      "fugashi>=1.0; extra == \"ja\"",
+      "ipadic<2.0,>=1.0.0; extra == \"ja\"",
+      "unidic_lite>=1.0.7; extra == \"ja\"",
+      "unidic>=1.0.2; extra == \"ja\"",
+      "rhoknp<1.3.1,>=1.1.0; extra == \"ja\"",
+      "sudachipy>=0.6.6; extra == \"ja\"",
+      "sudachidict_core>=20220729; extra == \"ja\"",
+      "pytest<9.0.0,>=7.2.0; extra == \"testing\"",
+      "pytest-asyncio>=1.2.0; extra == \"testing\"",
+      "pytest-random-order; extra == \"testing\"",
+      "pytest-rich; extra == \"testing\"",
+      "pytest-xdist; extra == \"testing\"",
+      "pytest-order; extra == \"testing\"",
+      "pytest-rerunfailures<16.0; extra == \"testing\"",
+      "pytest-timeout; extra == \"testing\"",
+      "pytest-env; extra == \"testing\"",
+      "timeout-decorator; extra == \"testing\"",
+      "parameterized>=0.9; extra == \"testing\"",
+      "psutil; extra == \"testing\"",
+      "dill<0.3.5; extra == \"testing\"",
+      "evaluate>=0.4.6; extra == \"testing\"",
+      "rouge-score!=0.0.7,!=0.0.8,!=0.1,!=0.1.1; extra == \"testing\"",
+      "nltk<=3.8.1; extra == \"testing\"",
+      "sacremoses; extra == \"testing\"",
+      "rjieba; extra == \"testing\"",
+      "beautifulsoup4; extra == \"testing\"",
+      "tensorboard; extra == \"testing\"",
+      "sacrebleu<2.0.0,>=1.4.12; extra == \"testing\"",
+      "filelock; extra == \"testing\"",
+      "hf-doc-builder; extra == \"testing\"",
+      "datasets>=2.15.0; extra == \"testing\"",
+      "ruff==0.14.10; extra == \"testing\"",
+      "GitPython<3.1.19; extra == \"testing\"",
+      "urllib3<2.0.0; extra == \"testing\"",
+      "libcst; extra == \"testing\"",
+      "rich; extra == \"testing\"",
+      "ty==0.0.20; extra == \"testing\"",
+      "tomli; extra == \"testing\"",
+      "transformers-mlinter==0.1.2; extra == \"testing\"",
+      "faiss-cpu; extra == \"testing\"",
+      "datasets>=2.15.0; extra == \"testing\"",
+      "sentencepiece!=0.1.92,>=0.1.91; extra == \"testing\"",
+      "protobuf; extra == \"testing\"",
+      "openai>=1.98.0; extra == \"testing\"",
+      "pydantic>=2; extra == \"testing\"",
+      "uvicorn; extra == \"testing\"",
+      "fastapi; extra == \"testing\"",
+      "starlette; extra == \"testing\"",
+      "rich; extra == \"testing\"",
+      "torch>=2.4; extra == \"testing\"",
+      "accelerate>=1.1.0; extra == \"testing\"",
+      "mistral-common[image]>=1.11.5; extra == \"testing\"",
+      "deepspeed>=0.9.3; extra == \"deepspeed-testing\"",
+      "accelerate>=1.1.0; extra == \"deepspeed-testing\"",
+      "pytest<9.0.0,>=7.2.0; extra == \"deepspeed-testing\"",
+      "pytest-asyncio>=1.2.0; extra == \"deepspeed-testing\"",
+      "pytest-random-order; extra == \"deepspeed-testing\"",
+      "pytest-rich; extra == \"deepspeed-testing\"",
+      "pytest-xdist; extra == \"deepspeed-testing\"",
+      "pytest-order; extra == \"deepspeed-testing\"",
+      "pytest-rerunfailures<16.0; extra == \"deepspeed-testing\"",
+      "pytest-timeout; extra == \"deepspeed-testing\"",
+      "pytest-env; extra == \"deepspeed-testing\"",
+      "timeout-decorator; extra == \"deepspeed-testing\"",
+      "parameterized>=0.9; extra == \"deepspeed-testing\"",
+      "psutil; extra == \"deepspeed-testing\"",
+      "dill<0.3.5; extra == \"deepspeed-testing\"",
+      "evaluate>=0.4.6; extra == \"deepspeed-testing\"",
+      "rouge-score!=0.0.7,!=0.0.8,!=0.1,!=0.1.1; extra == \"deepspeed-testing\"",
+      "nltk<=3.8.1; extra == \"deepspeed-testing\"",
+      "sacremoses; extra == \"deepspeed-testing\"",
+      "rjieba; extra == \"deepspeed-testing\"",
+      "beautifulsoup4; extra == \"deepspeed-testing\"",
+      "tensorboard; extra == \"deepspeed-testing\"",
+      "sacrebleu<2.0.0,>=1.4.12; extra == \"deepspeed-testing\"",
+      "filelock; extra == \"deepspeed-testing\"",
+      "hf-doc-builder; extra == \"deepspeed-testing\"",
+      "datasets>=2.15.0; extra == \"deepspeed-testing\"",
+      "ruff==0.14.10; extra == \"deepspeed-testing\"",
+      "GitPython<3.1.19; extra == \"deepspeed-testing\"",
+      "urllib3<2.0.0; extra == \"deepspeed-testing\"",
+      "libcst; extra == \"deepspeed-testing\"",
+      "rich; extra == \"deepspeed-testing\"",
+      "ty==0.0.20; extra == \"deepspeed-testing\"",
+      "tomli; extra == \"deepspeed-testing\"",
+      "transformers-mlinter==0.1.2; extra == \"deepspeed-testing\"",
+      "faiss-cpu; extra == \"deepspeed-testing\"",
+      "datasets>=2.15.0; extra == \"deepspeed-testing\"",
+      "sentencepiece!=0.1.92,>=0.1.91; extra == \"deepspeed-testing\"",
+      "protobuf; extra == \"deepspeed-testing\"",
+      "openai>=1.98.0; extra == \"deepspeed-testing\"",
+      "pydantic>=2; extra == \"deepspeed-testing\"",
+      "uvicorn; extra == \"deepspeed-testing\"",
+      "fastapi; extra == \"deepspeed-testing\"",
+      "starlette; extra == \"deepspeed-testing\"",
+      "rich; extra == \"deepspeed-testing\"",
+      "torch>=2.4; extra == \"deepspeed-testing\"",
+      "accelerate>=1.1.0; extra == \"deepspeed-testing\"",
+      "mistral-common[image]>=1.11.5; extra == \"deepspeed-testing\"",
+      "optuna; extra == \"deepspeed-testing\"",
+      "sentencepiece!=0.1.92,>=0.1.91; extra == \"deepspeed-testing\"",
+      "protobuf; extra == \"deepspeed-testing\"",
+      "torch>=2.4; extra == \"all\"",
+      "accelerate>=1.1.0; extra == \"all\"",
+      "torchvision; extra == \"all\"",
+      "Pillow<=15.0,>=10.0.1; extra == \"all\"",
+      "torchaudio; extra == \"all\"",
+      "librosa; extra == \"all\"",
+      "pyctcdecode>=0.4.0; extra == \"all\"",
+      "phonemizer; extra == \"all\"",
+      "av; extra == \"all\"",
+      "kernels<0.16,>=0.15.2; extra == \"all\"",
+      "timm>=1.0.23; extra == \"all\"",
+      "sentencepiece!=0.1.92,>=0.1.91; extra == \"all\"",
+      "protobuf; extra == \"all\"",
+      "tiktoken; extra == \"all\"",
+      "blobfile; extra == \"all\"",
+      "jinja2>=3.1.0; extra == \"all\"",
+      "num2words; extra == \"all\"",
+      "mistral-common[image]>=1.11.5; extra == \"all\"",
+      "torch>=2.4; extra == \"dev\"",
+      "accelerate>=1.1.0; extra == \"dev\"",
+      "torchvision; extra == \"dev\"",
+      "Pillow<=15.0,>=10.0.1; extra == \"dev\"",
+      "torchaudio; extra == \"dev\"",
+      "librosa; extra == \"dev\"",
+      "pyctcdecode>=0.4.0; extra == \"dev\"",
+      "phonemizer; extra == \"dev\"",
+      "av; extra == \"dev\"",
+      "kernels<0.16,>=0.15.2; extra == \"dev\"",
+      "timm>=1.0.23; extra == \"dev\"",
+      "sentencepiece!=0.1.92,>=0.1.91; extra == \"dev\"",
+      "protobuf; extra == \"dev\"",
+      "tiktoken; extra == \"dev\"",
+      "blobfile; extra == \"dev\"",
+      "jinja2>=3.1.0; extra == \"dev\"",
+      "num2words; extra == \"dev\"",
+      "mistral-common[image]>=1.11.5; extra == \"dev\"",
+      "pytest<9.0.0,>=7.2.0; extra == \"dev\"",
+      "pytest-asyncio>=1.2.0; extra == \"dev\"",
+      "pytest-random-order; extra == \"dev\"",
+      "pytest-rich; extra == \"dev\"",
+      "pytest-xdist; extra == \"dev\"",
+      "pytest-order; extra == \"dev\"",
+      "pytest-rerunfailures<16.0; extra == \"dev\"",
+      "pytest-timeout; extra == \"dev\"",
+      "pytest-env; extra == \"dev\"",
+      "timeout-decorator; extra == \"dev\"",
+      "parameterized>=0.9; extra == \"dev\"",
+      "psutil; extra == \"dev\"",
+      "dill<0.3.5; extra == \"dev\"",
+      "evaluate>=0.4.6; extra == \"dev\"",
+      "rouge-score!=0.0.7,!=0.0.8,!=0.1,!=0.1.1; extra == \"dev\"",
+      "nltk<=3.8.1; extra == \"dev\"",
+      "sacremoses; extra == \"dev\"",
+      "rjieba; extra == \"dev\"",
+      "beautifulsoup4; extra == \"dev\"",
+      "tensorboard; extra == \"dev\"",
+      "sacrebleu<2.0.0,>=1.4.12; extra == \"dev\"",
+      "filelock; extra == \"dev\"",
+      "hf-doc-builder; extra == \"dev\"",
+      "datasets>=2.15.0; extra == \"dev\"",
+      "ruff==0.14.10; extra == \"dev\"",
+      "GitPython<3.1.19; extra == \"dev\"",
+      "urllib3<2.0.0; extra == \"dev\"",
+      "libcst; extra == \"dev\"",
+      "rich; extra == \"dev\"",
+      "ty==0.0.20; extra == \"dev\"",
+      "tomli; extra == \"dev\"",
+      "transformers-mlinter==0.1.2; extra == \"dev\"",
+      "faiss-cpu; extra == \"dev\"",
+      "datasets>=2.15.0; extra == \"dev\"",
+      "sentencepiece!=0.1.92,>=0.1.91; extra == \"dev\"",
+      "protobuf; extra == \"dev\"",
+      "openai>=1.98.0; extra == \"dev\"",
+      "pydantic>=2; extra == \"dev\"",
+      "uvicorn; extra == \"dev\"",
+      "fastapi; extra == \"dev\"",
+      "starlette; extra == \"dev\"",
+      "rich; extra == \"dev\"",
+      "torch>=2.4; extra == \"dev\"",
+      "accelerate>=1.1.0; extra == \"dev\"",
+      "mistral-common[image]>=1.11.5; extra == \"dev\"",
+      "fugashi>=1.0; extra == \"dev\"",
+      "ipadic<2.0,>=1.0.0; extra == \"dev\"",
+      "unidic_lite>=1.0.7; extra == \"dev\"",
+      "unidic>=1.0.2; extra == \"dev\"",
+      "rhoknp<1.3.1,>=1.1.0; extra == \"dev\"",
+      "sudachipy>=0.6.6; extra == \"dev\"",
+      "sudachidict_core>=20220729; extra == \"dev\"",
+      "scikit-learn; extra == \"dev\""
+    ],
+    "requires_python": ">=3.10.0",
+    "version": "5.14.1"
+  },
+  "triton": {
+    "requires_dist": [
+      "importlib-metadata; python_version < \"3.10\"",
+      "cmake<4.0,>=3.20; extra == \"build\"",
+      "lit; extra == \"build\"",
+      "autopep8; extra == \"tests\"",
+      "isort; extra == \"tests\"",
+      "numpy; extra == \"tests\"",
+      "pytest; extra == \"tests\"",
+      "pytest-forked; extra == \"tests\"",
+      "pytest-xdist; extra == \"tests\"",
+      "scipy>=1.7.1; extra == \"tests\"",
+      "llnl-hatchet; extra == \"tests\"",
+      "matplotlib; extra == \"tutorials\"",
+      "pandas; extra == \"tutorials\"",
+      "tabulate; extra == \"tutorials\""
+    ],
+    "requires_python": "<3.15,>=3.10",
+    "version": "3.7.1"
+  },
+  "typer": {
+    "requires_dist": [
+      "shellingham>=1.3.0",
+      "rich>=13.8.0",
+      "annotated-doc>=0.0.2",
+      "colorama; platform_system == \"Windows\""
+    ],
+    "requires_python": ">=3.10",
+    "version": "0.26.8"
+  },
+  "typing-extensions": {
+    "requires_dist": null,
+    "requires_python": ">=3.9",
+    "version": "4.15.0"
+  },
+  "typing-inspection": {
+    "requires_dist": [
+      "typing-extensions>=4.12.0"
+    ],
+    "requires_python": ">=3.9",
+    "version": "0.4.2"
+  },
+  "urllib3": {
+    "requires_dist": [
+      "brotli>=1.0.9; platform_python_implementation == \"CPython\" and extra == \"brotli\"",
+      "brotlicffi>=0.8.0; platform_python_implementation != \"CPython\" and extra == \"brotli\"",
+      "h2<5,>=4; extra == \"h2\"",
+      "pysocks!=1.5.7,<2.0,>=1.5.6; extra == \"socks\"",
+      "zstandard>=0.18.0; extra == \"zstd\""
+    ],
+    "requires_python": ">=3.8",
+    "version": "2.2.3"
+  },
+  "uvicorn": {
+    "requires_dist": [
+      "click>=7.0",
+      "h11>=0.8",
+      "typing-extensions>=4.0; python_version < \"3.11\"",
+      "colorama>=0.4; sys_platform == \"win32\" and extra == \"standard\"",
+      "httptools>=0.6.3; extra == \"standard\"",
+      "python-dotenv>=0.13; extra == \"standard\"",
+      "pyyaml>=5.1; extra == \"standard\"",
+      "uvloop>=0.15.1; (sys_platform != \"win32\" and (sys_platform != \"cygwin\" and platform_python_implementation != \"PyPy\")) and extra == \"standard\"",
+      "watchfiles>=0.13; extra == \"standard\"",
+      "websockets>=10.4; extra == \"standard\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "0.35.0"
+  },
+  "uvloop": {
+    "requires_dist": [
+      "aiohttp>=3.10.5; extra == \"test\"",
+      "flake8~=6.1; extra == \"test\"",
+      "psutil; extra == \"test\"",
+      "pycodestyle~=2.11.0; extra == \"test\"",
+      "pyOpenSSL~=25.3.0; extra == \"test\"",
+      "mypy>=0.800; extra == \"test\"",
+      "setuptools>=60; extra == \"dev\"",
+      "Cython~=3.0; extra == \"dev\"",
+      "Sphinx~=4.1.2; extra == \"docs\"",
+      "sphinxcontrib-asyncio~=0.3.0; extra == \"docs\"",
+      "sphinx_rtd_theme~=0.5.2; extra == \"docs\""
+    ],
+    "requires_python": ">=3.8.1",
+    "version": "0.22.1"
+  },
+  "vllm": {
+    "requires_dist": [
+      "regex",
+      "cachetools",
+      "psutil",
+      "sentencepiece",
+      "numpy",
+      "requests>=2.26.0",
+      "tqdm",
+      "blake3",
+      "py-cpuinfo",
+      "transformers>=5.5.3",
+      "tokenizers>=0.21.1",
+      "safetensors>=0.6.2",
+      "protobuf!=6.30.*,!=6.31.*,!=6.32.*,!=6.33.0.*,!=6.33.1.*,!=6.33.2.*,!=6.33.3.*,!=6.33.4.*,>=5.29.6",
+      "fastapi[standard]<0.137.0,>=0.133.0",
+      "starlette>=1.0.1",
+      "aiohttp>=3.13.3",
+      "openai>=2.0.0",
+      "pydantic>=2.12.0",
+      "prometheus_client>=0.18.0",
+      "pillow",
+      "prometheus-fastapi-instrumentator>=8.0.0",
+      "tiktoken>=0.6.0",
+      "lm-format-enforcer==0.11.3",
+      "llguidance<1.8.0,>=1.7.0; platform_machine == \"x86_64\" or platform_machine == \"arm64\" or platform_machine == \"aarch64\" or platform_machine == \"ppc64le\" or platform_machine == \"s390x\"",
+      "outlines_core==0.2.14",
+      "lark==1.2.2",
+      "xgrammar<1.0.0,>=0.2.1; platform_machine == \"x86_64\" or platform_machine == \"aarch64\" or platform_machine == \"arm64\" or platform_machine == \"s390x\" or platform_machine == \"ppc64le\"",
+      "typing_extensions>=4.10",
+      "filelock>=3.16.1",
+      "partial-json-parser",
+      "jsonschema>=4.23.0",
+      "pyzmq>=25.0.0",
+      "msgspec",
+      "mistral_common[image]>=1.11.6",
+      "opencv-python-headless>=4.13.0",
+      "pyyaml",
+      "six>=1.16.0; python_version > \"3.11\"",
+      "setuptools<81.0.0,>=77.0.3; python_version > \"3.11\"",
+      "einops",
+      "compressed-tensors==0.17.0",
+      "depyf==0.20.0",
+      "cloudpickle",
+      "watchfiles",
+      "python-json-logger",
+      "ninja",
+      "pybase64",
+      "cbor2",
+      "ijson",
+      "setproctitle",
+      "openai-harmony>=0.0.3",
+      "anthropic>=0.71.0",
+      "model-hosting-container-standards<1.0.0,>=0.1.14",
+      "mcp",
+      "opentelemetry-sdk>=1.27.0",
+      "opentelemetry-api>=1.27.0",
+      "opentelemetry-exporter-otlp>=1.27.0",
+      "opentelemetry-semantic-conventions-ai>=0.4.1",
+      "numba==0.65.0",
+      "torch==2.13.0",
+      "torchaudio==2.11.0",
+      "torchvision==0.28.0",
+      "torchcodec>=0.14",
+      "PyNvVideoCodec==2.0.4",
+      "flashinfer-python==0.6.16.post3",
+      "apache-tvm-ffi==0.1.11",
+      "tilelang==0.1.12",
+      "nvidia-cudnn-frontend>=1.19.1",
+      "nvtx==0.2.15",
+      "fastsafetensors>=0.3.2",
+      "nvidia-cutlass-dsl[cu13]==4.6.0",
+      "quack-kernels==0.6.1",
+      "tokenspeed-mla==0.1.8; platform_system == \"Linux\"",
+      "humming-kernels[cu13]==0.1.10",
+      "zentorch==2.11.0.0; extra == \"zen\"",
+      "pandas; extra == \"bench\"",
+      "matplotlib; extra == \"bench\"",
+      "seaborn; extra == \"bench\"",
+      "datasets; extra == \"bench\"",
+      "scipy; extra == \"bench\"",
+      "plotly; extra == \"bench\"",
+      "tensorizer==2.10.1; extra == \"tensorizer\"",
+      "fastsafetensors>=0.3.2; extra == \"fastsafetensors\"",
+      "instanttensor>=0.1.9; extra == \"instanttensor\"",
+      "runai-model-streamer[azure,gcs,s3]>=0.15.7; extra == \"runai\"",
+      "av; extra == \"audio\"",
+      "scipy; extra == \"audio\"",
+      "soundfile; extra == \"audio\"",
+      "soxr; extra == \"audio\"",
+      "mistral_common[audio]; extra == \"audio\"",
+      "nvidia-deepstream-videodecode-cu13>=9.0.2; extra == \"deepstream\"",
+      "helion==1.4.0; extra == \"helion\"",
+      "smg-grpc-servicer[vllm]>=0.5.2; extra == \"grpc\"",
+      "opentelemetry-sdk>=1.26.0; extra == \"otel\"",
+      "opentelemetry-api>=1.26.0; extra == \"otel\"",
+      "opentelemetry-exporter-otlp>=1.26.0; extra == \"otel\"",
+      "opentelemetry-semantic-conventions-ai>=0.4.1; extra == \"otel\"",
+      "vllm-gguf-plugin>=0.0.2; extra == \"extra-quant\""
+    ],
+    "requires_python": "<3.15,>=3.10",
+    "version": "0.27.1"
+  },
+  "watchfiles": {
+    "requires_dist": [
+      "anyio>=3.0.0"
+    ],
+    "requires_python": ">=3.10",
+    "version": "1.2.0"
+  },
+  "websockets": {
+    "requires_dist": null,
+    "requires_python": ">=3.10",
+    "version": "16.0"
+  },
+  "xgrammar": {
+    "requires_dist": [
+      "apache-tvm-ffi>=0.1.9",
+      "pydantic",
+      "torch>=1.10.0",
+      "transformers>=4.38.0",
+      "triton; platform_system == \"Linux\" and platform_machine == \"x86_64\"",
+      "numpy",
+      "typing-extensions>=4.9.0",
+      "huggingface-hub[cli]; extra == \"test\"",
+      "protobuf; extra == \"test\"",
+      "pytest; extra == \"test\"",
+      "sentencepiece; extra == \"test\"",
+      "tiktoken; extra == \"test\"",
+      "transformers<4.50.0; platform_system == \"Darwin\" and extra == \"test\"",
+      "mlx-lm; platform_system == \"Darwin\" and platform_machine == \"arm64\" and extra == \"metal\""
+    ],
+    "requires_python": "<4,>=3.8",
+    "version": "0.2.3"
+  },
+  "yarl": {
+    "requires_dist": [
+      "idna>=2.0",
+      "multidict>=4.0",
+      "propcache>=0.2.0"
+    ],
+    "requires_python": ">=3.9",
+    "version": "1.17.1"
+  },
+  "z3-solver": {
+    "requires_dist": [
+      "importlib-resources; python_version < \"3.9\""
+    ],
+    "requires_python": null,
+    "version": "4.15.4.0"
+  },
+  "zipp": {
+    "requires_dist": [
+      "pytest!=8.1.*,>=6; extra == \"test\"",
+      "jaraco.itertools; extra == \"test\"",
+      "jaraco.functools; extra == \"test\"",
+      "more_itertools; extra == \"test\"",
+      "big-O; extra == \"test\"",
+      "pytest-ignore-flaky; extra == \"test\"",
+      "jaraco.test; extra == \"test\"",
+      "sphinx>=3.5; extra == \"doc\"",
+      "jaraco.packaging>=9.3; extra == \"doc\"",
+      "rst.linker>=1.9; extra == \"doc\"",
+      "furo; extra == \"doc\"",
+      "sphinx-lint; extra == \"doc\"",
+      "jaraco.tidelift>=1.4; extra == \"doc\"",
+      "pytest-checkdocs>=2.4; extra == \"check\"",
+      "pytest-ruff>=0.2.1; sys_platform != \"cygwin\" and extra == \"check\"",
+      "pytest-cov; extra == \"cover\"",
+      "pytest-enabler>=2.2; extra == \"enabler\"",
+      "pytest-mypy; extra == \"type\""
+    ],
+    "requires_python": ">=3.9",
+    "version": "3.23.0"
+  }
+}

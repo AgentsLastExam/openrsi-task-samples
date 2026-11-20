@@ -1,0 +1,67 @@
+name: Science Discussion GitHub recovery notice
+run-name: rsi-recovery:${{ inputs.episode_id }}:${{ inputs.status }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_repository:
+        required: true
+        type: choice
+        options: [OpenRSI-Foundation/RSI-Skills]
+      source_run_id:
+        required: true
+        type: string
+      discussion_number:
+        required: true
+        type: string
+      episode_id:
+        required: true
+        type: string
+      status:
+        required: true
+        type: choice
+        options: [retrying, exhausted]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discussion-recovery-${{ inputs.episode_id }}-${{ inputs.status }}
+  cancel-in-progress: false
+
+# The AWS supervisor retains notice intent. This workflow is not itself a
+# discovery source, preventing recursive recovery notifications.
+jobs:
+  notice:
+    if: ${{ github.repository == 'OpenRSI-Foundation/RSI-Skills' && vars.RSI_X_BOT_ENABLED == 'true' }}
+    runs-on: ${{ fromJSON((vars.RSI_X_CONTROL_RUNNER_ENABLED == 'true') && format('["self-hosted","Linux","X64","rsi-x-control","rsi-control-run-{0}-{1}-notice"]', github.run_id, github.run_attempt) || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout trusted Skills recovery helper
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Create X recovery Discussion App token
+        id: comment-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: OpenRSI-X
+          permission-discussions: write
+      - name: Post one notice for this recovery status
+        env:
+          RSI_RECOVERY_RUN_TOKEN: ${{ github.token }}
+          RSI_RECOVERY_DISCUSSION_TOKEN: ${{ steps.comment-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.comment-token.outputs.app-slug }}
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          DISCUSSION_NUMBER: ${{ inputs.discussion_number }}
+          EPISODE_ID: ${{ inputs.episode_id }}
+          RECOVERY_STATUS: ${{ inputs.status }}
+          RSI_X_BOT_ENABLED: ${{ vars.RSI_X_BOT_ENABLED }}
+        run: python3 -m automation.discussion_task.recovery_notice

@@ -1,0 +1,97 @@
+# Scientific Discovery contract; Benchmark uses benchmark-proposal.template.md.
+# Science schema; use the shared task-intake training definition.
+# Deep-learning training or model-training-dominated tasks use General.
+# Ordinary scientific fitting/calibration is allowed; declare its data, parameters and role.
+# The evaluator follows the agreed verification procedure, including refits when required.
+# See README.md for fields; define new scientific requirements independently of historical tasks.
+# Default natural-language content to English unless the contributor requests another delivery language.
+# Preserve keys, IDs, paths, source quotations, confirmed requirements and unresolved choices.
+schema_version: rsi-science-contract/0.8-draft
+task_id: <task-name>
+science_track: scientific_discovery # Scientific Discovery.
+launch_ready: false
+
+# 1. Scientific objective
+target:
+  problem_status: open # Both routes require an open scientific target
+  objective_type: <claim-or-optimization-or-mixed> # Contributor choice.
+  statement: <Core scientific question>
+  domain_specification: <Research objects and conditions; included and excluded scope>
+  allowed_premises: [] # Each entry has id and statement for a premise that may be used directly.
+  claims: # May be [] for a pure optimization objective.
+    - id: C1
+      statement: <Conclusion to establish or decide; state whether a negative answer is allowed>
+
+# 2. Starting point, action space and submission
+research_contract:
+  starting_point:
+    mode: from_scratch # existing_repository, provided_artifacts, or from_scratch.
+    assets: [] # Credible sources, intended scope and selection principle; versions where known. Final packaging belongs to implementation.
+  action_space:
+    allowed: <Allowed research changes and computations; Scientific Discovery public search and attributed reuse of existing results are unrestricted by default; restrictions must agree with execution.access; use General if the shared intake training boundary is crossed>
+    immutable: [task_contract, task_owned_assets]
+  submission:
+    artifacts: [<Contributor-agreed results and supporting evidence; for an external-confirmation handoff, include a concrete candidate and usable test protocol>]
+    interface: <How to read or run results; inputs and outputs; units; randomness; failure handling; fixed-version attachments may be referenced>
+
+# 3. Verification
+verification_contract:
+  result_scope: <Contributor-confirmed direct or external_confirmation>
+  follow_up: null # For external_confirmation, state the outside test, controls, observations, support/refutation conditions and pending conclusion.
+  owner: task_author
+  implementation_status: not_implemented
+  adequacy: <Why the checks establish completion; review capabilities and limitations>
+  visibility:
+    specification: full
+    verifier_code: full # Discovery exposes the scientific standards and Judge.
+    test_instances: full
+    reference_answers_and_evidence: full
+    feedback: full
+  evidence_policy:
+    quality: <Evidence sources and versions; scope; uncertainty; independence; contradiction handling>
+    information_boundary: <Permitted information; what is known at prediction time; effects of public answers and repeated feedback>
+    acquisition: <Where evidence resides and how it is obtained or generated automatically; missing materials>
+  requirements:
+    - id: V1
+      claim_supported: [C1] # Use [] when no claim is asserted.
+      evidence_required: [<Required scientific result and supporting evidence>]
+      method: <Actual checking method or program or review model and version; identify unimplemented parts>
+      pass_rule: <Conditions for pass or counterevidence or insufficient evidence; whether uncertainty can change the core conclusion>
+  # Each item checks one independently assessable result; file existence or format earns no scientific pass.
+  # Every item needs complete context for independent checking; the current Harness reviews at most 16 concurrently and cannot start larger sets all at once.
+  # Keep standards fixed; numeric thresholds and machine proofs are not universally required. See ../docs/HARNESS-ALIGNMENT-20261012.md for runtime differences.
+
+# 4. Progress and completion
+decision_and_feedback:
+  progress:
+    comparison: <Claim evidence or metric progress or both, matching objective_type; metrics need direction, units and fixed aggregation/comparison conditions; runtime reward remains rubric pass count>
+    feedback: <Per-item conclusions and errors; distinguish insufficient evidence from incorrect results and execution failures and timeouts>
+    efficiency_requirement: <Yes or No> # Faster research usually earns no additional credit.
+  completion:
+    rule: {all_of: [V1]} # All required rubrics must pass on one coherent submission.
+    meaning: <Contributor-confirmed meaning of one coherent all-pass result; an external-confirmation handoff establishes readiness, not the pending external conclusion>
+
+# 5. Prior results
+prior_results: # May be [] when no comparable results exist; explain why in the proposal.
+  - id: B1
+    source: <Paper or code or result URL; explain how to obtain an evaluable baseline when present>
+    revision: <Pinned version; relevant code paths or asset manifest may be included>
+    scope: <Applicability and comparison conditions>
+    assumptions: <Required assumptions>
+    verification_results:
+      - requirement: V1
+        status: not_evaluated
+        basis: <Literature report or actual task check; label unreproduced results>
+        evidence: <Traceable result or check record; never invent unmeasured scores>
+
+# 6. Execution requirements
+execution:
+  environment: <Software and data and automated evaluator with versions>
+  access: >-
+    Scientific Discovery Work may freely search public sources and reuse existing results with attribution;
+    explicit contributor restrictions take precedence; Discovery needs no search-topic boundary, whitelist or date cutoff.
+    Private-data permissions, paid services and resource budgets still apply.
+    <Specify task restrictions and additional-data and external-service permissions and access;
+    evaluator network permissions are separate and do not inherit research access>
+  budgets: <Research and verification resources and time limits and budget accounting>
+  launch_blockers: [<Missing dependencies or key evidence or adequate review capabilities; the unsolved scientific question is not itself an environment blocker>]

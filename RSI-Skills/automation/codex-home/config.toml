@@ -1,0 +1,19 @@
+web_search = "live"
+
+[permissions.rsi-workspace]
+extends = ":workspace"
+
+[permissions.rsi-workspace.network]
+enabled = true
+
+[permissions.rsi-workspace.filesystem]
+"/run/rsi-codex" = "deny"
+
+[permissions.rsi-read-only]
+extends = ":read-only"
+
+[permissions.rsi-read-only.network]
+enabled = true
+
+[permissions.rsi-read-only.filesystem]
+"/run/rsi-codex" = "deny"

@@ -1,0 +1,14 @@
+diff --git a/ATen/core/List_inl.h b/ATen/core/List_inl.h
+index 55c1e24c25707009608a16be209661ad9b0c827f..7d36d7ae428670f5299341e76811683abedb3770 100644
+--- a/ATen/core/List_inl.h
++++ b/ATen/core/List_inl.h
+@@ -199,7 +199,8 @@ typename List<T>::internal_const_reference_type List<T>::operator[](size_type po
+ template<class T>
+ typename List<T>::internal_reference_type List<T>::operator[](size_type pos) {
+   static_cast<void>(impl_->list.at(pos)); // Throw the exception if it is out of range.
+-  return {impl_->list.begin() + static_cast<typename decltype(impl_->list)::difference_type>(pos)};
++  // d153: torch 2.13's spelling; nvcc's front end rewrites decltype(impl_->list) into a form gcc 11.4 rejects
++  return {impl_->list.begin() + static_cast<typename c10::detail::ListImpl::list_type::difference_type>(pos)};
+ }
+ 
+ template<class T>

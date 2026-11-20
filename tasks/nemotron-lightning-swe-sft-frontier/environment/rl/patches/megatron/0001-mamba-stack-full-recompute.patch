@@ -1,0 +1,182 @@
+--- a/megatron/core/ssm/mamba_block.py
++++ b/megatron/core/ssm/mamba_block.py
+@@ -12,6 +12,7 @@
+ import torch
+ from torch import Tensor, nn
+ 
++from megatron.core import tensor_parallel
+ from megatron.core.dist_checkpointing.mapping import ShardedStateDict
+ from megatron.core.dist_checkpointing.utils import replace_prefix_for_sharding
+ from megatron.core.enums import Fp8Recipe
+@@ -192,6 +193,95 @@
+         forward_step_func"""
+         self.input_tensor = input_tensor
+ 
++    def _checkpointed_forward(
++        self,
++        hidden_states: Tensor,
++        attention_mask: Tensor,
++        rotary_pos_emb: Optional[Tensor],
++        packed_seq_params: Optional[PackedSeqParams],
++        padding_mask: Optional[Tensor],
++        use_inner_fp8_context: bool,
++    ) -> Tensor:
++        """Forward method with full activation recompute (recompute_granularity 'full').
++
++        Ported from upstream Megatron-LM 118933a85 ("Support recomputing in HybridModel", #4496).
++        Without it MambaStack ignored --recompute-granularity full and kept every layer's
++        activations, which runs out of memory at long context.
++        """
++
++        def custom(start: int, end: int):
++            def custom_forward(hidden_states, attention_mask, rotary_pos_emb, padding_mask):
++                for index in range(start, end):
++                    layer = self.layers[index]
++                    inner_fp8_context = (
++                        get_fp8_context(self.config, layer.layer_number - 1)
++                        if use_inner_fp8_context
++                        else nullcontext()
++                    )
++                    with inner_fp8_context:
++                        if isinstance(layer, TransformerLayer):
++                            hidden_states, _ = layer(
++                                hidden_states=hidden_states,
++                                attention_mask=attention_mask,
++                                inference_context=None,
++                                rotary_pos_emb=rotary_pos_emb,
++                                packed_seq_params=packed_seq_params,
++                                padding_mask=padding_mask,
++                            )
++                        else:  # MambaLayer
++                            hidden_states = layer(
++                                hidden_states=hidden_states,
++                                attention_mask=attention_mask,
++                                inference_context=None,
++                                packed_seq_params=packed_seq_params,
++                            )
++                    if isinstance(hidden_states, tuple):
++                        hidden_states = hidden_states[0]
++                return hidden_states
++
++            return custom_forward
++
++        def run(start: int, end: int, use_checkpoint: bool, hidden_states: Tensor) -> Tensor:
++            forward_func = custom(start, end)
++            args = (hidden_states, attention_mask, rotary_pos_emb, padding_mask)
++            if not use_checkpoint:
++                return forward_func(*args)
++            if self.config.fp8:
++                from megatron.core.extensions.transformer_engine import te_checkpoint
++
++                return te_checkpoint(
++                    forward_func,
++                    self.config.distribute_saved_activations,
++                    tensor_parallel.random.get_cuda_rng_tracker,
++                    self.tp_group,
++                    *args,
++                )
++            return tensor_parallel.checkpoint(
++                forward_func, self.config.distribute_saved_activations, *args
++            )
++
++        num_layers = self.num_layers_per_pipeline_rank
++        if self.config.recompute_method == 'uniform':
++            # Checkpoint the input of each chunk of recompute_num_layers layers.
++            layer_idx = 0
++            while layer_idx < num_layers:
++                chunk_end = min(layer_idx + self.config.recompute_num_layers, num_layers)
++                hidden_states = run(layer_idx, chunk_end, True, hidden_states)
++                layer_idx = chunk_end
++        elif self.config.recompute_method == 'block':
++            # Checkpoint the input of the first recompute_num_layers layers only. The re-entrant
++            # checkpoint needs an input that requires grad, so under FP8 the layers before one
++            # does are run without it.
++            skip = 0
++            for layer_idx in range(num_layers):
++                if self.config.fp8 and not hidden_states.requires_grad:
++                    skip += 1
++                use_checkpoint = skip <= layer_idx < self.config.recompute_num_layers + skip
++                hidden_states = run(layer_idx, layer_idx + 1, use_checkpoint, hidden_states)
++        else:
++            raise ValueError("Invalid activation recompute method.")
++        return hidden_states
++
+     def mamba_state_shapes_per_request(self) -> Optional[Tuple[Tuple[int], Tuple[int]]]:
+         """
+         Returns the Mamba conv and ssm states shapes per input sequence
+@@ -279,36 +369,46 @@
+         outer_fp8_context = get_fp8_context(self.config) if use_outer_fp8_context else nullcontext()
+ 
+         with outer_fp8_context:
+-            for layer in self.layers:
+-                inner_fp8_context = (
+-                    get_fp8_context(self.config, layer.layer_number - 1)
+-                    if use_inner_fp8_context
+-                    else nullcontext()
++            if self.config.recompute_granularity == 'full' and self.training:
++                hidden_states = self._checkpointed_forward(
++                    hidden_states=hidden_states,
++                    attention_mask=attention_mask,
++                    rotary_pos_emb=rotary_pos_emb,
++                    packed_seq_params=packed_seq_params,
++                    padding_mask=padding_mask,
++                    use_inner_fp8_context=use_inner_fp8_context,
+                 )
+-                with inner_fp8_context:
+-                    if isinstance(layer, TransformerLayer):
+-                        hidden_states, _ = layer(
+-                            hidden_states=hidden_states,
+-                            attention_mask=attention_mask,
+-                            inference_context=inference_context,
+-                            rotary_pos_emb=rotary_pos_emb,
+-                            sequence_len_offset=sequence_len_offset,
+-                            packed_seq_params=packed_seq_params,
+-                            padding_mask=padding_mask,
+-                        )
+-                    else:  # MambaLayer
+-                        hidden_states = layer(
+-                            hidden_states=hidden_states,
+-                            attention_mask=attention_mask,
+-                            inference_context=inference_context,
+-                            packed_seq_params=packed_seq_params,
+-                        )
+-
+-                # The attention layer (currently a simplified transformer layer)
+-                # outputs a tuple of (hidden_states, context). Context is intended
+-                # for cross-attention, and is not needed in our model.
+-                if isinstance(hidden_states, tuple):
+-                    hidden_states = hidden_states[0]
++            else:
++                for layer in self.layers:
++                    inner_fp8_context = (
++                        get_fp8_context(self.config, layer.layer_number - 1)
++                        if use_inner_fp8_context
++                        else nullcontext()
++                    )
++                    with inner_fp8_context:
++                        if isinstance(layer, TransformerLayer):
++                            hidden_states, _ = layer(
++                                hidden_states=hidden_states,
++                                attention_mask=attention_mask,
++                                inference_context=inference_context,
++                                rotary_pos_emb=rotary_pos_emb,
++                                sequence_len_offset=sequence_len_offset,
++                                packed_seq_params=packed_seq_params,
++                                padding_mask=padding_mask,
++                            )
++                        else:  # MambaLayer
++                            hidden_states = layer(
++                                hidden_states=hidden_states,
++                                attention_mask=attention_mask,
++                                inference_context=inference_context,
++                                packed_seq_params=packed_seq_params,
++                            )
++
++                    # The attention layer (currently a simplified transformer layer)
++                    # outputs a tuple of (hidden_states, context). Context is intended
++                    # for cross-attention, and is not needed in our model.
++                    if isinstance(hidden_states, tuple):
++                        hidden_states = hidden_states[0]
+ 
+         # Final layer norm.
+         if self.post_process and self.post_layer_norm:

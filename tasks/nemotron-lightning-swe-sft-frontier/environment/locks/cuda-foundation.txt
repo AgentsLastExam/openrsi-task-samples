@@ -1,0 +1,44 @@
+# Exact CUDA/Torch foundation, before applying the immutable Bridge lock.
+cuda-bindings==13.0.3
+cuda-pathfinder==1.5.4
+cuda-python==13.0.3
+cuda-toolkit==13.0.3
+filelock==3.16.1
+fsspec==2024.12.0
+jinja2==3.1.6
+markupsafe==3.0.1
+mpmath==1.3.0
+networkx==3.2.1
+numpy==2.2.6
+nvidia-cublas==13.1.1.3
+nvidia-cuda-cupti==13.0.85
+nvidia-cuda-nvdisasm==13.4.92
+nvidia-cuda-nvrtc==13.0.88
+nvidia-cuda-runtime==13.0.96
+# nvidia-cudnn-cu13 9.24.0.43 by URL and sha256 (PyPI upload 2026-07-02T16:27:42Z, before the cutoff T,
+# not yanked): Transformer Engine 2.17.1's fused attention backward fails with 9.20.0.48
+# (CUDNN_STATUS_BAD_PARAM) and passes with it on H200; uv checks the hash.
+nvidia-cudnn-cu13 @ https://files.pythonhosted.org/packages/5c/ba/791cffd048fe5b044e620df55267e3e95c0e6e07d50b41e377c03dfc910f/nvidia_cudnn_cu13-9.24.0.43-py3-none-manylinux_2_27_x86_64.whl --hash=sha256:71f181cd810e90f9b6023b01186fe82d13d65f0ec098581ee201d39fad769e4b
+nvidia-cufft==12.0.0.61
+nvidia-cufile==1.15.1.6
+nvidia-curand==10.4.0.35
+nvidia-cusolver==12.0.4.66
+nvidia-cusparse==12.6.3.3
+nvidia-cusparselt-cu13==0.8.1
+nvidia-cutlass-dsl==4.6.0
+nvidia-cutlass-dsl-libs-base==4.6.0
+nvidia-cutlass-dsl-libs-core==4.6.0
+nvidia-cutlass-dsl-libs-cu12==4.6.0
+nvidia-cutlass-dsl-libs-cu13==4.6.0
+nvidia-nccl-cu13==2.29.7
+nvidia-nvjitlink==13.0.88
+nvidia-nvshmem-cu13==3.4.5
+nvidia-nvtx==13.0.85
+pillow==10.4.0
+protobuf==6.33.6
+setuptools==77.0.3
+sympy==1.13.3
+torch==2.13.0
+torchvision==0.28.0
+triton==3.7.1
+typing-extensions==4.15.0

@@ -1,0 +1,253 @@
+{
+ "format": 1,
+ "about": "Version 3 Work image, WP-v3-2: the RL stack in /opt/venvs/rl on the task image's own base (the pinned vLLM 0.26.0 image, Ubuntu 22.04, glibc 2.35, CPython 3.12, CUDA 13.0, torch 2.11.0+cu130), with the pins of the operator's Miles image for Nemotron 3.5 Lightning. The Miles image is the source of facts (build.py rl-facts runs inside the operator's SIF of it); the task image is never built FROM it. V3_PLAN.md, section Work image, states the decision and its VERIFIED facts. environment/tools/build.py steps rl, rl-ext, aes, pi and rl-check read this file.",
+ "reference_image": {
+  "ref": "docker.io/radixark/miles@sha256:0721324f419b78597adfbcf4512880275777a4de0a703bc9621449da939ac196",
+  "index_digest": "sha256:c01726492a798c9b9ceef7e763d3885d01bd02b2151a59a6e48bd978ff6d33e2",
+  "tag": "radixark/miles:pr-1631-deps-d92ce7930",
+  "built": "2026-07-11T08:17:00Z",
+  "facts_site": "/usr/local/lib/python3.12/dist-packages",
+  "os_release": {"ID": "ubuntu", "VERSION_ID": "24.04"},
+  "kit_adds": ["tomli-w"],
+  "kit_adds_why": "the operator kit's SIF adds tomli-w 1.2.0 to the Miles image (AutoEnvScaling's Miles rollout imports it); lock rl refuses facts without it, which come from the bare Miles image",
+  "note": "Ubuntu 24.04 (glibc 2.39) with CUDA 13.0.1 and torch 2.11.0 from the cu130 index: lmsysorg/sglang:v0.5.14 under the Miles Dockerfile of d92ce7930. Only its Python distributions are taken, by name and version, through build.py rl-facts and lock rl."
+ },
+ "python": "/usr/bin/python3.12",
+ "venv": "/opt/venvs/rl",
+ "source_root": "/opt/rl",
+ "torch": "2.11.0+cu130",
+ "torch_index": "https://download.pytorch.org/whl/cu130",
+ "torch_index_packages": ["torch", "torchvision", "torchaudio", "triton"],
+ "sources": {
+  "sglang": {
+   "repo": "sgl-project/sglang",
+   "commit": "77bf840a2d67e1d7afa097aa393860ad03f8d73b",
+   "path": "/opt/rl/sglang",
+   "install": "python",
+   "editable": true,
+   "distribution": "sglang",
+   "patches": [
+    {"file": "patches/sglang/0001-0ee236ebd-nemotron3-parser-tool-call-fix-on-77bf840.patch",
+     "sha256": "b9ea7428f75a0ae041a8c3580c38b430f0f1cfd15044c02248e2aa63965a5d7a"},
+    {"file": "patches/sglang/0002-rust-grpc-extension-optional.patch",
+     "sha256": "119b83bc44cf872af238903bf4a1daf48a4079bd1e1953da38cfd906165b3f44"}
+   ],
+   "rust_extensions_skipped": {
+    "modules": ["sglang.srt.grpc._core"],
+    "why": "SGLang 77bf840 declares one Rust extension, sglang.srt.grpc._core ([[tool.setuptools-rust.ext-modules]] of python/pyproject.toml), and the task image has no Rust toolchain; patch 0002 marks it optional, so setuptools-rust 1.13.0 prints that it can't find a Rust compiler and builds the rest (VERIFIED 2026-11-04: the patched editable install with uv 0.9.26 and the locked build wheels, no rustc on PATH, installed SGLang without the module). No Python file of SGLang 77bf840 or the locked smg-grpc-servicer 0.5.6 imports it; Miles serves through SGLang's HTTP server. The rl step refuses the install when rustc or cargo is on the build's PATH (setuptools-rust would then skip a failing optional build silently) or when the tree declares a Rust extension not named here, and fails when the module was built"
+   },
+   "why": "branch sglang-miles-v0.5.14-final (release v0.5.14 plus the Miles RL commits), the Miles image's own; 0ee236ebd (Nemotron 3 reasoning parser: a tool call ends the reasoning) ported, as in the operator kit; 0002 makes the Rust gRPC extension optional (rust_extensions_skipped)"
+  },
+  "megatron-lm": {
+   "repo": "radixark/Megatron-LM",
+   "commit": "4716f75475c78e2fc2c6f0d3af095f1681b770b4",
+   "path": "/opt/rl/Megatron-LM",
+   "install": ".",
+   "editable": true,
+   "distribution": "megatron-core",
+   "patches": [
+    {"file": "patches/megatron/0001-mamba-stack-full-recompute.patch",
+     "sha256": "0d93681768cf5e9fac617a2a31e214d38f5b82b0076d4d10933f34cc09f98ab6"}
+   ],
+   "vendored": {
+    "archive": "megatron-lm-4716f75.tar.gz",
+    "sha256": "53bab47a1d9656fe0dbcf89a0c05617cd632c5bf8fb1fb75a21ef18edd91d825",
+    "commit_object": "megatron-lm-4716f75.commit",
+    "commit_object_sha256": "30c4f710550deccaa2598dfd71af33fbb92bd788224a33d0fec3245311b0935a",
+    "tree": "3f1d8aa07c8624f99973a6bf215f669c61b23249",
+    "kept_at": "setup/vendor",
+    "why": "the commit is reachable on radixark only through the branch miles-backup-20260819; git archive of 4716f75 with gzip n (no submodules, no .gitattributes) and the raw commit object, so the rl step rebuilds a checkout whose HEAD is 4716f75 when the fetch fails (VERIFIED round trip on 2026-10-30: the archive's tree is 3f1d8aa0 and the commit object hashes to 4716f75). Both files stay in the repository's setup/vendor, outside the build context: one example file of Megatron-LM shares a fingerprint with a protected SWE-bench test patch, which the protected text check refuses under environment/; a rebuild after the branch is gone copies the two files into environment/rl first"
+   },
+   "why": "radixark miles-main before its 2026-08-19 force push (kept as branch miles-backup-20260819); still has megatron.training.tokenizer, which Miles 5e392cf2 imports. The patch is the operator kit's, byte equal: upstream Megatron-LM 118933a85 (#4496, recompute in the hybrid model) ported to MambaStack, whose plain layer loop ignored --recompute-granularity full, so the 2026-10-30 smoke ran out of memory in the 126k training step; with it the kit's 128k smoke trained (outputs and gradients bitwise equal with and without recompute, VERIFIED on H200 2026-10-30)"
+  },
+  "megatron-bridge": {
+   "repo": "radixark/Megatron-Bridge",
+   "commit": "07d61e1547a8356cc34928f7eb20226d2f9db3fa",
+   "path": "/opt/rl/Megatron-Bridge",
+   "install": ".",
+   "editable": false,
+   "distribution": "megatron-bridge",
+   "patches": [],
+   "why": "the Miles image's own bridge; later bridges renamed the Mamba API and fail to import against 4716f75"
+  },
+  "miles": {
+   "repo": "radixark/miles",
+   "commit": "5e392cf2cef761d4508e81b2a8f4c4b191d7a73c",
+   "path": "/opt/rl/miles",
+   "install": ".",
+   "editable": true,
+   "distribution": "miles",
+   "patches": [
+    {"file": "autoenvscaling:third_party/miles/miles-autoenvscaling.patch",
+     "sha256": "a659ceab9653d8c482b4cb1c21fbbba7357c8ece0a26736c54c3a34bda0241bc"},
+    {"file": "autoenvscaling:third_party/miles/miles-lightning.patch",
+     "sha256": "74a9c342a5f1336fda30da0b70ede2e6d0222c8a87194438ade6aedb1828c3ac"}
+   ],
+   "patched_branch_commit": "35adf71160cd2aa5fd23f5f2769c54f2d64c8c67",
+   "why": "DPPO, colocated serving guards and the startup timeout (AutoEnvScaling patch); the nemotron3 loss mask, the MTP head kept off, the bridge mode resume backport and moe_shared_expert_overlap with the flex backend carried from the arguments to the bridge provider (Lightning patch; without the last, the 2026-10-30 smoke failed in provider.finalize()); both taken from the vendored AutoEnvScaling tree, byte equal to the operator kit's patches"
+  }
+ },
+ "autoenvscaling": {
+  "archive": "autoenvscaling.tar.gz",
+  "sha256": "aecb541ed43e37925a77e0db9d1bad4f81c019a32ec98f6bd35eb927ad282217",
+  "commit": "720d5d917fb2dd4e2ea5d4036641a905a3529ddf",
+  "branch": "lightning-main",
+  "paths": ["LICENSE", "THIRD_PARTY_NOTICES.md", "README.md", "pyproject.toml", "autoenvscaling", "rubrics", "skills", "third_party", "cmd"],
+  "tree_sha256": "2fc313f161f11ddbaeaf924bdcdf93b1576d504dfc6ff7272efbc32203426707",
+  "patched_tree_sha256": "48117b873cde3ebce9e601d27623192e551d9d7e438edcec38bea19da57b80c6",
+  "path": "/opt/rl/autoenvscaling",
+  "patches": [
+   {"file": "patches/autoenvscaling/0001-d153-harbor-env.patch",
+    "sha256": "ee393ceaebf7022739be38f7f1cc43fa16e5590d0342cd570b671460e5afd016"}
+  ],
+  "why": "the operator's fork lineage lightning-main (release 5d89c4d plus the E2B backend, the Codex 0.162.1 proposer route, the exp2-lightning presets and the Daytona backend; 720d5d9 adds to b525da5 the fixed Lightning patch (afe7131, the patch sha256 74a9c342 the operator kit applies), the alltoall dispatcher for the Lightning presets after DeepEP's intranode combine faulted on 8 x H200 at 126k (9a003bb), root owned uploads on Daytona (fdbc051) and Pi's raw reasoning kept on turns (720d5d9); its pyproject.toml and the files tb21-pins.json pins are unchanged), made by git archive of these paths with the prefix autoenvscaling/ (the rl step strips it) and gzip n at level 9; the d153 patch adds harbor_env d153 (d153rl.harbor_env:D153BrokerEnvironment)"
+ },
+ "aes_venv": {
+  "path": "/opt/venvs/aes",
+  "lock": "aes.txt",
+  "requirements": ["harbor==0.23.0", "httpx>=0.28,<1", "pydantic>=2.7,<3", "pyyaml>=6.0,<7", "tomli-w>=1.0"],
+  "constraints": "aes-constraints.txt",
+  "exclude_newer": "2026-10-30T00:00:00Z",
+  "resolution": "lock aes resolves the requirements under the constraints of aes-constraints.txt (the uv pip freeze of the venv the operator live tested on 2026-10-30 with AutoEnvScaling b525da5 and Harbor 0.23.0), so every package that venv has keeps its tested version; exclude_newer only decides packages the constraints do not name",
+  "editable_build_requires": [
+   {"name": "editables", "version": "0.6",
+    "url": "https://files.pythonhosted.org/packages/cc/0e/d095533037fc9468f947b19f2da53f869804632b508808de41e86e801797/editables-0.6-py3-none-any.whl",
+    "sha256": "d70e4698078a1d033e7786d9c64e5be070d058a67c21417024d38a58ac20aa43"}
+  ],
+  "editable": "AutoEnvScaling goes into the aes venv as an editable install of /opt/rl/autoenvscaling (hatchling build_editable, which needs editables, run with the NeMo Evaluator hatchling closure plus editables): a .pth names the tree, so AutoEnvScaling's own repository paths (launcher REPO_ROOT, which becomes AES_ROOT on the Ray workers' PYTHONPATH, the rubrics directory, the Daytona build root) resolve to the tree in both venvs, as in the operator's editable install; a wheel install would put site-packages there",
+  "harbor": {
+   "version": "0.23.0",
+   "url": "https://files.pythonhosted.org/packages/19/c7/607ff037dff1f40d1f941b9854742d66fd43630274fd4e7b8de8480dad34/harbor-0.23.0-py3-none-any.whl",
+   "sha256": "8747400dbb2a5e2298e1338e17e88eba38433c0433fd700f34d1a9021bba5c37"
+  },
+  "left_out": {
+   "modal": "AutoEnvScaling declares modal and harbor[modal]; Work has no Modal account and selects harbor_env d153, so the venv leaves Modal out and the image's import check proves the Work paths load without it"
+  },
+  "links": ["harbor"],
+  "why": "Harbor 0.23.0 needs fastapi 0.128 or later, litellm 1.92 or later and pydantic 2.12 or later, which could move packages under SGLang and Miles, so Harbor and AutoEnvScaling get their own venv; /opt/venvs/rl/bin/harbor links to it, which is where AutoEnvScaling's harbor_cli looks first"
+ },
+ "lock": {
+  "file": "rl.txt",
+  "builds": "rl-builds.json",
+  "exclude_newer": "2026-07-11T08:17:00Z",
+  "why": "every distribution of the Miles image at its version; a wheel when one fits CPython 3.12 on glibc 2.35 and its RECORD equals the image's, else a source build in rl-ext (build.py lock rl writes both files from the rl-facts of the operator's SIF)",
+  "build_requirements": {
+   "sglang": ["setuptools>=61.0", "setuptools-rust>=1.10", "setuptools-scm>=8.0", "wheel"],
+   "megatron-lm": ["setuptools<80.0.0", "pybind11", "packaging>=24.2"],
+   "megatron-bridge": ["setuptools<80.0.0", "pybind11", "torch", "wheel"],
+   "miles": ["packaging", "setuptools>=49.4.0", "wheel"],
+   "rl-ext": ["setuptools", "wheel", "packaging", "ninja", "pybind11"],
+   "why": "the four sources and the rl-ext builds install with --no-build-isolation into a venv created empty, so their build backends must come through the lock; the four lists are the [build-system] requires of each source at its pinned commit (VERIFIED 2026-10-30: python/pyproject.toml of SGLang 77bf840, pyproject.toml of Megatron-LM 4716f75, Megatron-Bridge 07d61e1 and Miles 5e392cf2); rl-ext is INFERRED (what a PyTorch CUDA extension build imports); lock rl leaves a missing or unmet one unresolved"
+  },
+  "extra_wheels": {
+   "setuptools": {"version": "79.0.1", "url": "https://files.pythonhosted.org/packages/0d/6d/b4752b044bf94cb802d88a888dc7d288baaf77d7910b7dedda74b5ceea0c/setuptools-79.0.1-py3-none-any.whl", "sha256": "e147c0549f27767ba362f9da434eab9c5dc0045d5304feb602a0af001089fc51", "why": "replaces the Miles image's setuptools 81.0.0 (lock.left_out): Megatron-LM 4716f75 and Megatron-Bridge 07d61e1 require setuptools<80.0.0 to build ([build-system] requires), and the sources install with --no-build-isolation into this one venv; the Miles image built Megatron-LM with pip's build isolation (pip install -e ., Miles docker/Dockerfile at 5e392cf2), so its runtime setuptools never met that pin. 79.0.1 is the last release below 80, and every other build requirement of the lock (setuptools>=61.0 of SGLang, >=49.4.0 of Miles, >=45 of cubloaty, >=62.4 of setuptools-rust) allows it"},
+   "setuptools-scm": {"version": "10.2.0", "url": "https://files.pythonhosted.org/packages/46/b4/21180f6fbbf7ed2043bc353608c7b9cc6f7b3d342ad8c287a097e5ca8477/setuptools_scm-10.2.0-py3-none-any.whl", "sha256": "6cc5ac7da8e54d74e43503be2fa023eb7a1ca820d5c318e6ae20efc48110d6c7", "why": "build requirement of SGLang 77bf840 (setuptools-scm>=8.0) and of the cubloaty sdist (>=6.2), which the Miles image built in isolation; the newest release uploaded before lock.exclude_newer"},
+   "vcs-versioning": {"version": "2.2.2", "url": "https://files.pythonhosted.org/packages/85/9e/1f06f4ddc3a74ccfe0877490caaf4a5233e65401160afc8cb13207815f5e/vcs_versioning-2.2.2-py3-none-any.whl", "sha256": "fe7fb216f8780a5516e7864a9333aacb1b70015b087a9be3918da76ef2760808", "why": "setuptools-scm 10.2.0 imports it (Requires-Dist vcs-versioning>=2.0.0.dev0,<3); the newest release uploaded before lock.exclude_newer"},
+   "setuptools-rust": {"version": "1.13.0", "url": "https://files.pythonhosted.org/packages/0b/80/909e46e684e47b116ed145bf2a1a8f5f7c9d90e8c3f8f7fce6a529c0068d/setuptools_rust-1.13.0-py3-none-any.whl", "sha256": "666439c4d90e968bb625bcf87ec0aa02b4f49e599d2f5dc255c633a04e8eca99", "why": "build requirement of SGLang 77bf840 (setuptools-rust>=1.10), which the Miles image's SGLang built in isolation; the newest release uploaded before lock.exclude_newer"},
+   "semantic-version": {"version": "2.10.0", "url": "https://files.pythonhosted.org/packages/6a/23/8146aad7d88f4fcb3a6218f41a60f6c2d4e3a72de72da1825dc7c8f7877c/semantic_version-2.10.0-py2.py3-none-any.whl", "sha256": "de78a3b8e0feda74cabc54aab2da702113e33ac9d9eb9d2389bcf1f58b7d9177", "why": "setuptools-rust 1.13.0 imports it (Requires-Dist semantic_version>=2.8.2,<3); its newest release"},
+   "distro": {"version": "1.9.0", "url": "https://files.pythonhosted.org/packages/12/b3/231ffd4ab1fc9d679809f356cebee130ac7daa00d6d6f3206dd4fd137e9e/distro-1.9.0-py3-none-any.whl", "sha256": "7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2", "why": "the Miles image's python3 found it in the system site /usr/lib/python3/dist-packages (rl-facts lists it there, outside facts_site, so lock rl skips it), and the rl venv, which uv creates without system site packages, does not see that site; SGLang 77bf840 requires it (python/pyproject.toml), and openai 2.6.1 and anthropic 0.112.0 import it at the top of _base_client.py (Requires-Dist distro>=1.7.0,<2), so without it importing openai fails, and so does importing SGLang's HTTP server, whose entrypoints/openai/protocol.py imports openai types (VERIFIED 2026-11-04 in the locked wheels and SGLang 77bf840); the image's version, pure Python"},
+   "pyparsing": {"version": "3.1.1", "url": "https://files.pythonhosted.org/packages/39/92/8486ede85fcc088f1b3dba4ce92dd29d126fd96b0008ea213167940a2475/pyparsing-3.1.1-py3-none-any.whl", "sha256": "32c7c0b711493c72ff18a981d24f28aaf9c1fb7ed5e9667c9e84e3db623bdbfb", "why": "the Miles image's python3 found it in the system site /usr/lib/python3/dist-packages (rl-facts lists it there, outside facts_site, so lock rl skips it), and the rl venv, which uv creates without system site packages, does not see that site; matplotlib 3.11.0 requires it (Requires-Dist pyparsing>=3) and imports it while importing matplotlib itself (rcsetup imports _fontconfig_pattern, VERIFIED 2026-11-04 in the locked wheel); the image's version, pure Python"},
+   "cryptography": {"version": "41.0.7", "url": "https://files.pythonhosted.org/packages/62/bd/69628ab50368b1beb900eb1de5c46f8137169b75b2458affe95f2f470501/cryptography-41.0.7-cp37-abi3-manylinux_2_28_x86_64.whl", "sha256": "43f2552a2378b44869fe8827aa19e69512e3245a219104438692385b0ee119d1", "why": "the Miles image's python3 found it in the system site /usr/lib/python3/dist-packages (rl-facts lists it there, outside facts_site, so lock rl skips it), and the rl venv, which uv creates without system site packages, does not see that site; google-auth 2.55.1 (cryptography>=38.0.3), msal (>=2.5,<51), azure-identity and azure-storage-blob require it; the image's version, as PyPI's manylinux_2_28 file (the image's own is the Ubuntu build), whose one compiled module needs at most GLIBC 2.28 (VERIFIED 2026-11-04 with build.py's ELF reader); its cffi>=1.12 is the lock's cffi 2.0.0, as in the image, where the pip site's cffi comes first on the path"}
+  },
+  "extra_wheels_why": "wheels the lock adds that the Miles image's pip site does not have (a build requirement the image built in isolation, or a requirement the image met from its system site, which the rl venv does not see), {name: {version, url, sha256, why}}",
+  "left_out": {
+   "setuptools": "replaced by lock.extra_wheels setuptools 79.0.1: 81.0.0 does not meet the setuptools<80.0.0 that Megatron-LM 4716f75 and Megatron-Bridge 07d61e1 build with, and one venv holds one setuptools",
+   "nvidia-cutlass-dsl-libs-base": "nvidia-cutlass-dsl-libs-cu13 4.5.2, installed after it, overwrote 99 of its 181 files in the Miles image (rl-facts drift; libs-cu13 itself has none); the two wheels' RECORDs (VERIFIED 2026-11-04) share 180 paths, 99 with other bytes, and libs-base alone has only nvidia_cutlass_dsl/LICENSE, so the venv takes libs-cu13 alone: the image's files except that LICENSE, with no file left to the order of one install",
+   "nvidia-resiliency-ext": "its only 0.6.0 wheels are manylinux_2_39 and the CUPTI module needs GLIBCXX_3.4.32 and CXXABI_1.3.13 (rl-facts); a source build is not an rl-ext recipe (poetry-dynamic-versioning reads the version from git tags, grpcio-tools 1.76 generates the protobuf modules at release time; the v2 train step's rebuild_nre repacks the release wheel instead). Megatron-LM 4716f75 imports it only inside try/except ImportError (in-process restart, local and async checkpointing, fault tolerance), Megatron-Bridge 07d61e1 only in its training entry and behind safe_import, which Miles does not import (it uses AutoBridge, training.config and peft), and Miles 5e392cf2 names it in requirements.txt with no import; the Lightning presets enable none of these features",
+   "mscclpp": "built in the image from a local directory (SGLang's Dockerfile at 77bf840: microsoft/mscclpp branch sglang-v0.9.1) and needs GLIBC 2.38; SGLang imports it lazily only for --enable-mscclpp (srt/distributed/device_communicators/pymscclpp.py), which the Lightning presets do not set",
+   "st-attn": "built in the image (FastVideo's sliding tile attention); only SGLang's diffusion runtime imports it (sglang/multimodal_gen/runtime/layers/attention/backends/sliding_tile_attn.py and platforms/cuda.py), which RL serving of a text model never loads",
+   "vsa": "built in the image (FastVideo's video sparse attention); only SGLang's diffusion runtime imports it (sglang/multimodal_gen/runtime/layers/attention/backends/video_sparse_attn.py and platforms/cuda.py), which RL serving of a text model never loads"
+  },
+  "left_out_why": "distributions of the Miles image the RL venv leaves out on purpose, {name: reason}; lock rl lists them in both lock files",
+  "local_wheel_sources": {},
+  "local_wheel_sources_why": "{url prefix: release URL prefix} for wheels the Miles image installed from a local file (direct_url archive_info file:///tmp/wheels/...); the Miles Dockerfile names the release cu130-x86_64-v0.5.12 of yueming-yuan/miles-wheels, which no longer exists (VERIFIED 2026-10-30: the GitHub API returns 404 for the tag and git ls-remote lists no such tag), and the 13 assets of its release cu130-x86_64 were uploaded 2026-07-24 to 07-26, after the image's build on 2026-07-11, so no prefix is mapped until a release is shown to hold the image's files; a mapped file is used only when its RECORD equals the image's (and its sha256 the image's archive hash, when pip recorded one)",
+  "accepted_modifications": {
+   "transformer-engine": "the Miles image applies docker/patch/cu13/te_fa2_sm103_whitelist.patch (Miles 5e392cf2) to transformer_engine/pytorch/attention/dot_product_attention/utils.py after the install: it adds compute capability (10, 3) (B300, GB300) to FlashAttention 2's whitelist for head_dim_qk above 192; on H200 (9, 0) the unpatched file decides the same, so the venv takes the release file",
+   "transformer-engine-cu13": "the same file as transformer-engine's (both wheels carry the same 167 Python files byte for byte, VERIFIED by RECORD 2026-11-04), changed by the same B300 whitelist patch; on H200 the release file decides the same",
+   "torch-c-dlpack-ext": "only build_backend.py, a file its wheel puts at the site's top level outside its package, differs from its RECORD (another install wrote that path); no module of the stack imports it, and the venv takes the release file"
+  },
+  "accepted_modifications_why": "{name: reason} for distributions whose files the Miles image changed after installing them (rl-facts compares each file with its RECORD; the Miles Dockerfile patches Transformer Engine in place for B300, for one); any other changed distribution stays unresolved"
+ },
+ "build_recipes": {
+  "transformer-engine-torch": {"source": {"kind": "sdist", "url": "https://files.pythonhosted.org/packages/b0/aa/5872f0944e88b9a7a0074f207178e18d183916bc05887bf1d76947769d94/transformer_engine_torch-2.12.0.tar.gz", "sha256": "ca12cb27fa8b68818f2f11c5c4147c62ffec3d30f9db61642ea3f1b3baf3d428"}, "env": {"NVTE_PYTORCH_FORCE_BUILD": "TRUE"}, "why": "as the v2 train-ext step (VERIFIED there for 2.17.1); the source is PyPI's sdist of 2.12.0, the one yueming-yuan/miles-wheels built the image's wheel from (pip wheel transformer_engine_torch==2.12.0 --no-build-isolation with nvidia-mathdx 25.6.0 and transformer_engine_cu13 2.12.0 installed, build_wheels.py at 1045396, the script's state from 2026-06-05 to 2026-07-23), and the lock has both"},
+  "mamba-ssm": {"env": {"MAMBA_FORCE_BUILD": "TRUE"}, "why": "as the v2 work step"},
+  "causal-conv1d": {"env": {"CAUSAL_CONV1D_FORCE_BUILD": "TRUE"}, "why": "as the v2 work step"},
+  "fast-hadamard-transform": {"env": {"FAST_HADAMARD_TRANSFORM_FORCE_BUILD": "TRUE"}, "why": "as the v2 work step"},
+  "flash-attn": {"source": {"kind": "sdist", "url": "https://files.pythonhosted.org/packages/11/34/9bf60e736ed7bbe15055ac2dab48ec67d9dbd088d2b4ae318fd77190ab4e/flash_attn-2.7.4.post1.tar.gz", "sha256": "f03485c9a49a4d68d0733acdcad80ab0e72afa025a777fdc2966ceccf9d51765"}, "env": {"FLASH_ATTENTION_FORCE_BUILD": "TRUE", "FLASH_ATTN_CUDA_ARCHS": "90;100;120", "MAX_JOBS": "8", "NVCC_THREADS": "2"}, "why": "setup.py of flash-attn 2.7.4.post1 and 2.8.3 (VERIFIED 2026-10-30): FLASH_ATTENTION_FORCE_BUILD skips the release wheel lookup, FLASH_ATTN_CUDA_ARCHS (default 80;90;100;120, not TORCH_CUDA_ARCH_LIST) picks the architectures, here the ones of the Work arch list, and MAX_JOBS times NVCC_THREADS compilers run at once; MAX_JOBS 8 with NVCC_THREADS 2 halves the default 16 jobs to keep the build's memory in bounds (INFERRED, not built here yet); the source is PyPI's sdist of 2.7.4.post1, the one yueming-yuan/miles-wheels built the image's wheel from (pip wheel flash-attn==2.7.4.post1 --no-build-isolation, build_wheels.py at 1045396)"},
+  "deep-ep": {"source": {"kind": "sdist", "url": "https://github.com/deepseek-ai/DeepEP/archive/9af0e0d0e74f3577af1979c9b9e1ac2cad0104ee.tar.gz", "sha256": "94f1861ff68926c9c7ec5aded21b012cf551475eab49886907e373f9cd1e696b"},
+   "env": {"NVSHMEM_DIR": "{site}/nvidia/nvshmem", "LIBRARY_PATH": "{cuda_work}/lib64/stubs", "RDMA_CORE_HOME": "/opt/rdma-core", "CPLUS_INCLUDE_PATH": "{cuda_work}/include/cccl"},
+   "links": {"/opt/rdma-core/include": "/usr/include", "/opt/rdma-core/lib": "/usr/lib/x86_64-linux-gnu",
+             "{site}/nvidia/nvshmem/lib/libnvshmem_host.so": "libnvshmem_host.so.3"},
+   "why": "as the v2 work step builds DeepEP (build.py step_work and deepep_env): NVSHMEM from the venv's wheel, the CUDA driver stub for the link, RDMA core's headers and libraries through RDMA_CORE_HOME (the system's, linked under /opt/rdma-core) and the unversioned libnvshmem_host.so that -lnvshmem_host needs (the wheel ships only libnvshmem_host.so.3); rl-ext makes the links where absent, so DeepEP builds in stage builds without the work step too. Unused with the alltoall dispatcher of the Lightning presets; it stays buildable for the flex option. The source is DeepEP 9af0e0d0, the DEEPEP_COMMIT of SGLang's Dockerfile at 77bf840, whose x86 build takes GitHub's archive of that commit (no .git, so the version is 1.2.1 with no git suffix, as the image's); the image's /sgl-workspace/DeepEP equals this archive in 32 of its 34 files (VERIFIED 2026-11-04 in the operator kit's SIF), the other two being that Dockerfile's two edits: CUDA 13's CCCL headers on the include path, here through CPLUS_INCLUDE_PATH, and the CPU and GPU timeouts raised from 100 s to 1000 s in csrc/kernels/configs.cuh, which a build recipe cannot apply, so this build keeps DeepEP's own 100 s"}
+,
+  "flash-attn-3": {"source": {"kind": "git", "repo": "Dao-AILab/flash-attention", "commit": "fbf24f67cf7f6442c5cfb2c1057f4bfc57e72d89", "subdirectory": "hopper"}, "env": {"FLASH_ATTENTION_FORCE_BUILD": "TRUE"}, "copies": {"{site}/flash_attn_3/flash_attn_interface.py": "{site}/flash_attn_interface.py"}, "why": "yueming-yuan/miles-wheels built the image's FlashAttention 3 wheel with setup.py bdist_wheel in hopper/ of this commit (build_wheels.py at 1045396), which Miles' Dockerfile at 5e392cf2 also names for flash_attn_interface.py; its version is 3.0.0.b1 (hopper/__init__.py), the image's 3.0.0b1. The Dockerfile copies that interface into the flash_attn_3 package outside any RECORD (rl-facts: the one untracked file), where Transformer Engine 2.12 imports it whenever flash-attn-3 is installed; the image's copy equals the wheel's top level flash_attn_interface.py byte for byte (sha256 a85d9b9b8ecf, VERIFIED 2026-11-04 in the operator kit's SIF, and equal to hopper/flash_attn_interface.py of this commit, VERIFIED 2026-11-04 from GitHub), so rl-ext copies it after the build. FLASH_ATTENTION_FORCE_BUILD as for flash-attn: without it the bdist_wheel of hopper/setup.py at this commit first downloads a release wheel by a guessed URL with no hash (CachedWheelsCommand, VERIFIED 2026-11-04; that URL answers 404 today) and builds only when the download fails"},
+  "apex": {"source": {"kind": "git", "repo": "NVIDIA/apex", "commit": "10417aceddd7d5d05d7cbf7b0fc2daad1105f8b4"}, "env": {"APEX_CPP_EXT": "1", "APEX_CUDA_EXT": "1", "APEX_PARALLEL_BUILD": "8", "NVCC_APPEND_FLAGS": "--threads 4", "MAX_JOBS": "2"},
+   "patches": [{"file": "patches/apex/0001-cuda-minor-version-mismatch.patch", "sha256": "c2b70a3061eecf324a81f05f3d31444252c939027e2461e508f7585f12d5b91b"}],
+   "why": "yueming-yuan/miles-wheels built the image's apex 0.1 wheel from this commit with --cpp_ext --cuda_ext --parallel 8 and NVCC_APPEND_FLAGS --threads 4 (build_wheels.py at 1045396); apex's setup.py at this commit reads APEX_CPP_EXT, APEX_CUDA_EXT and APEX_PARALLEL_BUILD for those options (VERIFIED 2026-11-04), which rl-ext's install passes as variables. The patch: with --cuda_ext, apex's setup.py at this commit raises unless nvcc's release equals torch.version.cuda exactly, and the Work toolkit is 13.3 against torch's 13.0 (the Miles image built it with CUDA 13.0, so it never met the check); patched, it refuses only another major version, as torch.utils.cpp_extension 2.11.0 does (it warns on another minor one, VERIFIED 2026-11-04), the same rule every other rl-ext build meets. MAX_JOBS 2: APEX_PARALLEL_BUILD builds 8 extensions at once and each runs its own ninja with MAX_JOBS compilers (the default 16 gave up to 128, each with 4 nvcc threads), so 2 keeps apex at the job's 16 CPUs and its memory well inside the stage build's 272G."},
+  "fake-int4-quant-cuda": {"source": {"kind": "git", "repo": "radixark/miles", "commit": "5e392cf2cef761d4508e81b2a8f4c4b191d7a73c", "subdirectory": "miles/backends/megatron_utils/kernels/int4_qat"}, "why": "yueming-yuan/miles-wheels built the image's wheel from this directory of Miles at its main of the day (build_wheels.py at 1045396, commit not recorded); here the pinned Miles commit's copy, version 0.0.0 as setup.py names none. Miles imports it only inside try/except for int4 QAT (megatron_to_hf/processors/quantizer_compressed_tensors.py), which the Lightning presets do not use."},
+  "cubloaty": {"build_requires": ["setuptools>=45", "wheel", "setuptools-scm>=6.2"], "why": "pure Python, on PyPI only as an sdist, so lock rl builds it from that sdist; these are its [build-system] requires (VERIFIED 2026-11-04 in cubloaty-0.1.0b3.tar.gz)"}
+ },
+ "wheel_overrides": {
+  "ray": {"version": "2.56.0", "url": "https://files.pythonhosted.org/packages/39/d1/8d442116f41e6bebec418d89f1556c67c77d593b55cf59e716503e7a4a17/ray-2.56.0-cp312-cp312-manylinux2014_x86_64.whl", "sha256": "78ef34a71383c1fcf335e531e0e590867857fce9069f06ed351be6ce7a58fc50", "why": "Ray's wheel names cp312-cp312-linux_x86_64 in its WHEEL file under the manylinux2014 file name, so lock rl reads it as a local build; this is PyPI's file, its RECORD equal to the image's (checked by lock rl), and the image's files need GLIBC 2.17, GLIBCXX 3.4.19 and CXXABI 1.3.7 (rl-facts), within glibc 2.35"},
+  "cupy-cuda13x": {"version": "14.1.1", "url": "https://files.pythonhosted.org/packages/ad/a7/7105dad3285c35451aae7efcc0a09e5b114de25065e3971552d906354e3e/cupy_cuda13x-14.1.1-cp312-cp312-manylinux2014_x86_64.whl", "sha256": "a57c3eda202ffd70e34b9031a88f17c810a75e816398b4028360027cb3a4cd4d", "why": "CuPy's wheel names cp312-cp312-linux_x86_64 in its WHEEL file under the manylinux2014 file name, so lock rl reads it as a local build; this is PyPI's file, its RECORD equal to the image's (checked by lock rl), and the image's files need GLIBC 2.17, GLIBCXX 3.4.21 and CXXABI 1.3.9 (rl-facts)"},
+  "torchao": {"version": "0.17.0+cu130", "url": "https://download.pytorch.org/whl/cu130/torchao-0.17.0%2Bcu130-cp310-abi3-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", "sha256": "79ddf24c7e846ac9fb856f709394c4f60932994c2a125708d39833c12ea41d87", "why": "a local version of the cu130 PyTorch index, not on PyPI and not in torch_index_packages; the index's file with the image's wheel tags, its RECORD equal to the image's (checked by lock rl); the image's files need GLIBC 2.14, GLIBCXX 3.4.21 and CXXABI 1.3.9 (rl-facts)"},
+  "torchcodec": {"version": "0.11.1+cu130", "url": "https://download.pytorch.org/whl/cu130/torchcodec-0.11.1%2Bcu130-cp312-cp312-manylinux_2_28_x86_64.whl", "sha256": "d0771f2b96d408d9ce1a2050326e1c239e2245e8576aa8405ffcb192f57358cf", "why": "a local version of the cu130 PyTorch index, not on PyPI and not in torch_index_packages; the index's file with the image's wheel tags, its RECORD equal to the image's (checked by lock rl); the image's files need GLIBC 2.14, GLIBCXX 3.4.21 and CXXABI 1.3.9 (rl-facts)"},
+  "flashinfer-jit-cache": {"version": "0.6.12+cu130", "url": "https://github.com/flashinfer-ai/flashinfer/releases/download/v0.6.12/flashinfer_jit_cache-0.6.12+cu130-cp39-abi3-manylinux_2_28_x86_64.whl", "sha256": "c7800a4d43bf53f0e11df627f249c13fc1e28b4a39e6ca2f237a01969ba16292", "why": "SGLang's Dockerfile at 77bf840 installs it from FlashInfer's own index (flashinfer.ai/whl/cu130, whose link is this release asset) and copies its files into the site; the file with the image's wheel tags, its RECORD equal to the image's (checked by lock rl); the image's files need GLIBC 2.27, GLIBCXX 3.4.21 and CXXABI 1.3.11 (rl-facts)"},
+  "llguidance": {"version": "0.7.30", "url": "https://files.pythonhosted.org/packages/af/80/5a40b9689f17612434b820854cba9b8cabd5142072c491b5280fe5f7a35e/llguidance-0.7.30-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", "sha256": "9edc409b9decd6cffba5f5bf3b4fbd7541f95daa8cbc9510cbf96c6ab1ffc153", "why": "maturin writes the compressed tag cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64 as one Tag line of its WHEEL file, which lock rl compares as one tag; this is PyPI's file of those tags, its RECORD equal to the image's (checked by lock rl), needing GLIBC 2.17 (rl-facts)"},
+  "openai-harmony": {"version": "0.0.4", "url": "https://files.pythonhosted.org/packages/1f/ec/dcdcace0ffcf3a532cca910e0c351b62d3a7decf0b091ea8cf856d2a67a6/openai_harmony-0.0.4-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", "sha256": "31e9bcac0902a309e2fc688e52f247eec7fffcd00d17e958b9a83a8fea6519c2", "why": "maturin writes the compressed tag cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64 as one Tag line of its WHEEL file, which lock rl compares as one tag; this is PyPI's file of those tags, its RECORD equal to the image's (checked by lock rl), needing GLIBC 2.16 (rl-facts)"},
+  "polars-runtime-32": {"version": "1.42.1", "url": "https://files.pythonhosted.org/packages/5d/10/ffb85fa380bc9c9000dc35f40f44954dde49023018501c54faab94b3a39e/polars_runtime_32-1.42.1-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", "sha256": "d059e8e53cc114ff82f9bd791fd341dc53534a2c745e6f6aa37594c3a93f01fe", "why": "maturin writes the compressed tag cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64 as one Tag line of its WHEEL file, which lock rl compares as one tag; this is PyPI's file of those tags, its RECORD equal to the image's (checked by lock rl), needing GLIBC 2.17 (rl-facts)"},
+  "py-spy": {"version": "0.4.2", "url": "https://files.pythonhosted.org/packages/f9/34/dd7d3c763a00b7b965e25a5eab0acd1a345dbaf0f45fffe595278873a1c0/py_spy-0.4.2-py2.py3-none-manylinux_2_5_x86_64.manylinux1_x86_64.whl", "sha256": "aeb0323409199c785f730645e9f4bb7a7b9ca2c481f2c331a55642b5d13fa52f", "why": "its WHEEL file names only the py3 half of the file name's py2.py3 tags; this is PyPI's manylinux_2_5 x86_64 file, its RECORD equal to the image's (checked by lock rl; it installs only the py-spy executable)"},
+  "transformer-engine-cu13": {"version": "2.12.0", "url": "https://files.pythonhosted.org/packages/a8/cb/e252e8cbbfa4dc856be79f914a75c0b78561b08273d489e1e397fc525fca/transformer_engine_cu13-2.12.0-py3-none-manylinux_2_28_x86_64.whl", "sha256": "cc63e1592ebebbd8ac000e4f5fb64e96a072c5a99d9850110b8d39dc9b7eeeca", "why": "its WHEEL file names cp310-cp310-manylinux_2_28_x86_64 under the file name's py3-none tag; this is PyPI's file, its RECORD equal to the image's (VERIFIED 2026-11-04 and checked by lock rl); the image's files need GLIBC 2.27, GLIBCXX 3.4.21 and CXXABI 1.3.9 (rl-facts)"},
+  "sglang-router": {"version": "0.3.2", "url": "https://files.pythonhosted.org/packages/21/37/2ec21a57e77f7bb66c713a819ea6ffa94b6859c6b3ddd062d3b91d856b86/sglang_router-0.3.2-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", "sha256": "ba5a24951e5e0357fe390782fcd1abd861448a87216832dbf2e501a1dd1548eb", "accept_record_difference": "the fork's files cannot be had, and a rebuild needs the fork's commit (unknown) and Rust; Miles imports sglang_router.launch_router, which PyPI's 0.3.2 has; its compiled module needs at most GLIBC 2.17, GLIBCXX 3.4 and CXXABI 1.3 (VERIFIED 2026-11-04 with build.py's ELF reader)", "why": "PyPI's file of the same version in place of the image's fork wheel (built by yueming-yuan/miles-wheels from radixark/sgl-router-for-miles at main with maturin and a Rust toolchain, tagged manylinux_2_39, from a release that no longer exists)"}
+ },
+ "tokenizer": {
+  "repo": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+  "path": "/opt/d153/rl-tokenizer",
+  "files": {
+   "tokenizer.json": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+   "tokenizer_config.json": "10f93eabcb9b1602fbb991d6308e787ce1df28ee9cd7a1c6d1e8c3f338b957bc",
+   "special_tokens_map.json": "e9435fefd6d838fd9fcbbc44b97a8e3ff322be7f6dfb7e4fd2468586574bb52b",
+   "chat_template.jinja": "58933db77d3099b4f78c55a38347a72e1ea05b97d6bd8f38775303dc0194e0a9",
+   "config.json": "a3827a0f5e311547b40943dc081e3ff2f8a277466e8c1a3df2291e8db8a7617c",
+   "generation_config.json": "0ed94823ae737b507aef6af01e837041b7aa2fb0306793a310cd201d89a31ff4"
+  },
+  "why": "the six small files of the released revision, for the CPU self test (the nemotron3 loss mask and the argument checks need the tokenizer and the config, not the weights), so the self test runs in stage builds without the baked weights"
+ },
+ "rl_ext_include_overlay": {
+  "files": {
+   "ATen/core/List_inl.h": {"from": "{site}/torch/include/ATen/core/List_inl.h", "sha256": "3bd1d96d3afb08a9ed998a0c33153bee5922958ce0ea1c65e61eb3cb161e2bb8"}
+  },
+  "patches": [
+   {"file": "patches/torch/0001-list-inl-explicit-list-type.patch", "sha256": "b86f2dc58c73e5bca027d6efdc9cc34931f875abab023a7581747f1520c2f13e"}
+  ],
+  "why": "nvcc 13.3 with this base's gcc 11.4 stops on torch 2.11.0's ATen/core/List_inl.h line 202 in a CUDA source that includes ATen far enough to reach it: nvcc's front end hands gcc static_cast<typename decltype(((c10::List<T>*)this)->c10::List<T>::impl_->list)::difference_type>, which gcc 11.4 rejects (need typename before decltype(...)::difference_type because it is a dependent scope; -fpermissive does not help). MEASURED 2026-11-04 in the v2 task SIF (nvcc 13.3, gcc 11.4) against the kit's torch 2.11.0 headers (probe jobs 418019 and 418025): apex's multi_tensor_adam.cu and fake_int4_quant_cuda.cu fail; one source each of flash-attn 2, mamba-ssm (forward), causal-conv1d and fast-hadamard-transform and the FlashAttention 3 and DeepEP kernels compile, and the host compiler alone builds a source that includes torch/extension.h (Transformer Engine's extension is C++ only). The Miles image built with gcc 13, and torch 2.13 spells the line with c10::detail::ListImpl::list_type (VERIFIED in its source). rl-ext copies the installed header (this sha256 is the locked torch wheel's file, VERIFIED 2026-11-04 by reading it from the wheel) into an overlay below the build scratch, applies the patch, which spells the line as torch 2.13 does, and puts the overlay ahead of every include directory of every build with NVCC_PREPEND_FLAGS -I<overlay>, so every nvcc run reads the patched header (the overlay holds that one file) and the installed torch stays as its wheel has it. With the overlay all 25 CUDA sources of apex's cuda_ext and fake_int4_quant_cuda.cu compile (probe job 418028)"
+ },
+ "ext_failures_on_this_base": {
+  "dlopen": {
+   "nvidia/nvshmem/lib/nvshmem_bootstrap_mpi.so.3": "NVSHMEM 3.4.5's optional plugin: the wheel's bootstrap and transport plugins for MPI, OpenSHMEM, UCX and libfabric need those system libraries (libmpi.so.40, liboshmem.so.40, libucs.so.0, libfabric.so.1), which the Miles image has and this base does not; NVSHMEM opens one only when NVSHMEM_BOOTSTRAP or NVSHMEM_REMOTE_TRANSPORT selects it, DeepEP initializes NVSHMEM with a unique id (NVSHMEMX_INIT_WITH_UNIQUEID, the uid bootstrap plugin, which loads) and the default ibrc transport, and DeepEP itself is unused with the alltoall dispatcher",
+   "nvidia/nvshmem/lib/nvshmem_bootstrap_shmem.so.3": "NVSHMEM 3.4.5's optional plugin: the wheel's bootstrap and transport plugins for MPI, OpenSHMEM, UCX and libfabric need those system libraries (libmpi.so.40, liboshmem.so.40, libucs.so.0, libfabric.so.1), which the Miles image has and this base does not; NVSHMEM opens one only when NVSHMEM_BOOTSTRAP or NVSHMEM_REMOTE_TRANSPORT selects it, DeepEP initializes NVSHMEM with a unique id (NVSHMEMX_INIT_WITH_UNIQUEID, the uid bootstrap plugin, which loads) and the default ibrc transport, and DeepEP itself is unused with the alltoall dispatcher",
+   "nvidia/nvshmem/lib/nvshmem_transport_libfabric.so.3": "NVSHMEM 3.4.5's optional plugin: the wheel's bootstrap and transport plugins for MPI, OpenSHMEM, UCX and libfabric need those system libraries (libmpi.so.40, liboshmem.so.40, libucs.so.0, libfabric.so.1), which the Miles image has and this base does not; NVSHMEM opens one only when NVSHMEM_BOOTSTRAP or NVSHMEM_REMOTE_TRANSPORT selects it, DeepEP initializes NVSHMEM with a unique id (NVSHMEMX_INIT_WITH_UNIQUEID, the uid bootstrap plugin, which loads) and the default ibrc transport, and DeepEP itself is unused with the alltoall dispatcher",
+   "nvidia/nvshmem/lib/nvshmem_transport_ucx.so.3": "NVSHMEM 3.4.5's optional plugin: the wheel's bootstrap and transport plugins for MPI, OpenSHMEM, UCX and libfabric need those system libraries (libmpi.so.40, liboshmem.so.40, libucs.so.0, libfabric.so.1), which the Miles image has and this base does not; NVSHMEM opens one only when NVSHMEM_BOOTSTRAP or NVSHMEM_REMOTE_TRANSPORT selects it, DeepEP initializes NVSHMEM with a unique id (NVSHMEMX_INIT_WITH_UNIQUEID, the uid bootstrap plugin, which loads) and the default ibrc transport, and DeepEP itself is unused with the alltoall dispatcher",
+   "torchcodec/libtorchcodec_core6.so": "torchcodec 0.11.1's FFmpeg 6 variant: it needs FFmpeg 6 (libavcodec.so.60 and the rest) and CUDA's NPP 13 (libnppicc.so.13), which the Miles image (Ubuntu 24.04, its CUDA toolkit) has and this base has neither; the other variants (FFmpeg 4, 5, 7, 8) fail in the Miles image too",
+   "torchcodec/libtorchcodec_custom_ops6.so": "torchcodec 0.11.1's FFmpeg 6 variant: it needs FFmpeg 6 (libavcodec.so.60 and the rest) and CUDA's NPP 13 (libnppicc.so.13), which the Miles image (Ubuntu 24.04, its CUDA toolkit) has and this base has neither; the other variants (FFmpeg 4, 5, 7, 8) fail in the Miles image too",
+   "torchcodec/libtorchcodec_pybind_ops6.so": "torchcodec 0.11.1's FFmpeg 6 variant: it needs FFmpeg 6 (libavcodec.so.60 and the rest) and CUDA's NPP 13 (libnppicc.so.13), which the Miles image (Ubuntu 24.04, its CUDA toolkit) has and this base has neither; the other variants (FFmpeg 4, 5, 7, 8) fail in the Miles image too"
+  },
+  "import": {
+   "torchcodec": "torchcodec 0.11.1's FFmpeg 6 variant: it needs FFmpeg 6 (libavcodec.so.60 and the rest) and CUDA's NPP 13 (libnppicc.so.13), which the Miles image (Ubuntu 24.04, its CUDA toolkit) has and this base has neither; the other variants (FFmpeg 4, 5, 7, 8) fail in the Miles image too; so importing torchcodec raises RuntimeError (no FFmpeg). SGLang 77bf840 catches it (utils/video_decoder.py falls back to decord, and the multimodal processor registry skips a processor whose import fails), and nothing on the text RL path decodes audio or video"
+  },
+  "why": "self test check 12 (build.py rl-ext-check) counts a failure the Miles image has (locks/rl-builds.json reference_ext_failures) or one listed here, each with its reason; these are the failures of the Miles image's own wheels (same RECORD) on this base's system libraries, found 2026-11-04 by surveying the operator kit's Miles site as a venv of this base's python3.12 in the v2 task SIF (task base plus the apt step; probe job 417996): 21 dlopen and 4 import failures the reference lacks, of which mscclpp and nvidia-resiliency-ext are left out, sglang-router and torch-memory-saver are other files here, and pyparsing is an extra wheel, leaving exactly these. The rl-ext rebuilds are this image's own and are not listed"
+ },
+ "expect": {
+  "python": "3.12",
+  "transformers_major_minor": "5.8",
+  "glibc": "2.35",
+  "glibcxx": "3.4.30",
+  "cxxabi": "1.3.13",
+  "lightning_layers": 52,
+  "mtp_pattern": "*E"
+ },
+ "pi_layer": "pi-layer.json",
+ "selftest": "/opt/task-tools/rl/selftest.sh",
+ "gates_mount": "/opt/assets/d153-v3-gates"
+}

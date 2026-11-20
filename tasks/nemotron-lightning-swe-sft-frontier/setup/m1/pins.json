@@ -1,0 +1,71 @@
+{
+  "format": 1,
+  "cutoff_T": "2026-07-22T13:16:11Z",
+  "served_model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "shape": {"cpus": 4, "memory_mb": 8192},
+  "harness": {
+    "commit": "ede1e7c52e56b1b8e92f0d782891ed1341d14407"
+  },
+  "nel": {
+    "repo": "https://github.com/NVIDIA-NeMo/Evaluator.git",
+    "commit": "230c8411fff82fa581195b7d088d7fb67d3bc98c"
+  },
+  "harbor_wheel": {
+    "version": "0.3.0",
+    "url": "https://files.pythonhosted.org/packages/32/af/179443069bf354e1fd035578c012a1bfaf55e412bf285e8706ec7452dc14/harbor-0.3.0-py3-none-any.whl",
+    "sha256": "b2b4679489df6f752bc7b22b926b06f0ace7148944510e218fadd53a0c7afc34"
+  },
+  "uv_host": {
+    "version": "0.11.31",
+    "url": "https://github.com/astral-sh/uv/releases/download/0.11.31/uv-x86_64-unknown-linux-gnu.tar.gz",
+    "sha256": "8cc1cd82d434ec565376f98bd938d4b715b5791a80ff2d3aa78821cf85091b4b"
+  },
+  "uv_task": {
+    "version": "0.7.13",
+    "url": "https://github.com/astral-sh/uv/releases/download/0.7.13/uv-x86_64-unknown-linux-gnu.tar.gz",
+    "sha256": "909278eb197c5ed0e9b5f16317d1255270d1f9ea4196e7179ce934d48c4c2545",
+    "installer_url": "https://github.com/astral-sh/uv/releases/download/0.7.13/uv-installer.sh",
+    "installer_reference_url": "https://astral.sh/uv/0.7.13/install.sh",
+    "installer_sha256": "1bd6dcfae3377079ed9ebeb47cc814b0a9b6f42a81089e97de49cd26f7b9d2d2"
+  },
+  "images": {
+    "swe": {
+      "instance": "django__django-12050",
+      "split": "mini",
+      "tag": "swebench/sweb.eval.x86_64.django_1776_django-12050:latest",
+      "ref": "docker.io/swebench/sweb.eval.x86_64.django_1776_django-12050@sha256:34773901589784072af940b29697018dc17b32e37b4ff135a153c99ac2c38dec",
+      "amd64_digest": "sha256:e9b0dbb6b2fec8535a33dc242342020a3c3574adefb95b30d46b25669fe72108"
+    },
+    "tb": {
+      "task": "regex-log",
+      "tag": "alexgshaw/regex-log:20251031",
+      "ref": "docker.io/alexgshaw/regex-log@sha256:90101b2e815323a8da20528a1439bebc407eb9761c9c68a3d557730856c878e9",
+      "amd64_digest": "sha256:90101b2e815323a8da20528a1439bebc407eb9761c9c68a3d557730856c878e9"
+    }
+  },
+  "datasets": {
+    "swe": {
+      "name": "swebench-verified",
+      "version": "1.0",
+      "git_url": "https://github.com/laude-institute/harbor-datasets.git",
+      "commit": "86723674f04e4209ac479d0fb75d9d9f44b4377e",
+      "path": "datasets/swebench-verified/django__django-12050",
+      "task": "django__django-12050"
+    },
+    "tb": {
+      "name": "terminal-bench/terminal-bench-2-1",
+      "version": "1.0",
+      "git_url": "https://github.com/harbor-framework/terminal-bench-2-1.git",
+      "commit": "c5ee500c185224c97cd6caff7866a990a0057f41",
+      "path": "tasks/regex-log",
+      "task": "regex-log"
+    }
+  },
+  "verify_mirror": {
+    "note": "rig stand in for the WP5 mirror: the parser closure of the SWE-bench Verified test.sh and the build tools pip asks for, resolved for the cutoff",
+    "parser_requirements": ["swebench==4.0.3", "datasets==2.16.1", "fastcore<1.11"],
+    "parser_python": "3.11",
+    "build_requirements": ["setuptools", "wheel"],
+    "build_python": "3.6"
+  }
+}

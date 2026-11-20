@@ -1,0 +1,3126 @@
+name: Private Discussion task worker
+run-name: "${{ (github.event.client_payload.source_repository || inputs.source_repository) == 'OpenRSI-Foundation/OpenRSI-X' && 'Science' || 'Discussion' }} #${{ github.event.client_payload.discussion_number || inputs.source_discussion_number }} ${{ github.event.action == 'discussion_proposal_review' && format('review:{0}', github.event.client_payload.review_episode) || format('task:{0}', github.event.client_payload.triggering_comment_node_id || inputs.triggering_comment_node_id) }}${{ (github.event.client_payload.source_repository || inputs.source_repository) == 'OpenRSI-Foundation/OpenRSI-X' && ' origin:OpenRSI-Foundation/OpenRSI-X' || '' }}"
+
+on:
+  repository_dispatch:
+    types: [discussion_task_command, discussion_proposal_review]
+  workflow_dispatch:
+    inputs:
+      source_repository:
+        description: Approved Discussion source
+        type: choice
+        options:
+          - OpenRSI-Foundation/OpenRSI-Index
+          - OpenRSI-Foundation/OpenRSI-X
+        default: OpenRSI-Foundation/OpenRSI-Index
+      source_discussion_number:
+        description: Source Discussion number
+        required: true
+        type: string
+      source_discussion_node_id:
+        description: Source Discussion GraphQL node ID
+        required: true
+        type: string
+      triggering_comment_node_id:
+        description: Triggering comment GraphQL node ID
+        required: true
+        type: string
+      dry_run:
+        description: Skip every persistent or public mutation
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  # Review edits supersede reviews only; task execution retains its serial queue.
+  group: discussion-${{ github.event.action == 'discussion_proposal_review' && 'review' || 'task' }}-${{ github.event.client_payload.discussion_node_id || inputs.source_discussion_node_id }}
+  cancel-in-progress: ${{ github.event.action == 'discussion_proposal_review' }}
+
+env:
+  RSI_SCIENCE_PIPELINE_ENABLED: ${{ vars.RSI_SCIENCE_PIPELINE_ENABLED }}
+
+jobs:
+  proposal_review:
+    # The AWS queue deliberately recognizes this existing workflow and job name.
+    name: agent
+    outputs:
+      published: ${{ steps.review-publication.outputs.published }}
+      decision: ${{ steps.review-publication.outputs.decision }}
+    if: ${{ github.event_name == 'repository_dispatch' && github.event.action == 'discussion_proposal_review' && github.event.client_payload.source_repository == 'OpenRSI-Foundation/OpenRSI-X' && vars.RSI_X_BOT_ENABLED == 'true' && vars.RSI_SCIENCE_PIPELINE_ENABLED == 'true' }}
+    runs-on: [self-hosted, Linux, X64, rsi-task-worker, 'rsi-task-run-${{ github.run_id }}-${{ github.run_attempt }}']
+    permissions:
+      contents: read
+    env:
+      PYTHONPATH: ${{ github.workspace }}/trusted/skills
+      RSI_SOURCE_REPOSITORY: OpenRSI-Foundation/OpenRSI-X
+      RSI_X_BOT_ENABLED: ${{ vars.RSI_X_BOT_ENABLED }}
+      RSI_X_INTAKE_START_AT: ${{ vars.RSI_X_INTAKE_START_AT }}
+      RSI_X_INTAKE_DISCUSSIONS: ${{ vars.RSI_X_INTAKE_DISCUSSIONS }}
+    steps:
+      - name: Checkout trusted Skills review code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          path: trusted/skills
+
+      - name: Install review API dependencies
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+
+      - name: Set review controller directory
+        run: |
+          printf 'RSI_CONTROLLER_ROOT=%s/rsi-controller\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - name: Create review source App token
+        id: review-source-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: OpenRSI-X
+          permission-discussions: write
+          skip-token-revoke: true # zizmor: ignore[github-app] manually revoked before model execution
+
+      - name: Stage current Science proposal
+        id: proposal-source
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.review-source-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.review-source-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          umask 077
+          uv run --with 'PyYAML==6.0.3' python -m automation.discussion_task.science_proposal_review stage \
+            --event "$GITHUB_EVENT_PATH" --controller "$RSI_CONTROLLER_ROOT" \
+            --workspace "$GITHUB_WORKSPACE/agent-workspace"
+
+      - name: Revoke review source token before model execution
+        if: always() && steps.review-source-token.outcome == 'success'
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.review-source-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          uv run --with 'PyYAML==6.0.3' python -m automation.discussion_task.github_operations revoke-token --token-env RSI_DISCUSSION_APP_TOKEN
+
+      - name: Run Responses Science proposal review
+        id: science-proposal-agent
+        env:
+          OPENAI_API_KEY: ${{ secrets.RUBRIC_API_KEY }}
+          OPENAI_BASE_URL: ${{ vars.RUBRIC_BASE_URL || secrets.RUBRIC_BASE_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          uv run --with 'openai==2.54.0' --with 'PyYAML==6.0.3' python \
+            -m automation.runner.science_proposal_api \
+            --workspace "$GITHUB_WORKSPACE/agent-workspace" --controller "$RSI_CONTROLLER_ROOT"
+
+      - name: Create fresh review publication token
+        id: review-publication-token
+        if: always() && steps.proposal-source.outcome == 'success'
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: OpenRSI-X
+          permission-discussions: write
+
+      - name: Publish current Science decision
+        id: review-publication
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.review-publication-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.review-publication-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          uv run --with 'PyYAML==6.0.3' python -m automation.discussion_task.science_proposal_review publish --controller "$RSI_CONTROLLER_ROOT"
+
+      - name: Report incomplete proposal review
+        if: always() && (failure() || cancelled()) && steps.review-publication.outcome != 'success' && steps.review-publication-token.outcome == 'success'
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.review-publication-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.review-publication-token.outputs.app-slug }}
+          RSI_REVIEW_CANCELLED: ${{ job.status == 'cancelled' }}
+        run: |
+          set -euo pipefail
+          uv run --with 'PyYAML==6.0.3' python -m automation.discussion_task.science_proposal_review notify-failure --controller "$RSI_CONTROLLER_ROOT"
+
+  proposal_handoff:
+    # Serialize every automatic dispatch with targeted intake. The review worker
+    # never dispatches concurrently with a Discussion event or manual recovery.
+    needs: proposal_review
+    if: needs.proposal_review.outputs.published == 'true' && needs.proposal_review.outputs.decision == 'Pass' && vars.RSI_X_BOT_ENABLED == 'true' && vars.RSI_SCIENCE_PIPELINE_ENABLED == 'true'
+    runs-on: ${{ fromJSON((vars.RSI_X_CONTROL_RUNNER_ENABLED == 'true') && format('["self-hosted","Linux","X64","rsi-x-control","rsi-control-run-{0}-{1}-proposal_handoff"]', github.run_id, github.run_attempt) || '"ubuntu-24.04"') }}
+    timeout-minutes: 15
+    concurrency:
+      group: x-science-intake
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+      RSI_X_BOT_ENABLED: ${{ vars.RSI_X_BOT_ENABLED }}
+      RSI_X_INTAKE_START_AT: ${{ vars.RSI_X_INTAKE_START_AT }}
+      RSI_X_INTAKE_DISCUSSIONS: ${{ vars.RSI_X_INTAKE_DISCUSSIONS }}
+    steps:
+      - name: Checkout trusted Science handoff
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Install uv for Science handoff
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+        with:
+          enable-cache: false
+      - name: Create fresh Science handoff source token
+        id: handoff-source-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: OpenRSI-X
+          permission-discussions: write
+      - name: Create fresh Science task dispatch token
+        id: review-dispatch-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: RSI-Skills
+          permission-contents: write
+          permission-actions: read
+      - name: Immediately dispatch passing Science proposal
+        id: review-handoff
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.handoff-source-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.handoff-source-token.outputs.app-slug }}
+          DISPATCH_GITHUB_TOKEN: ${{ steps.review-dispatch-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          uv run --with 'PyYAML==6.0.3' python -m automation.discussion_task.science_proposal_review handoff --event "$GITHUB_EVENT_PATH"
+      - name: Report incomplete Science task handoff
+        if: failure() && steps.handoff-source-token.outcome == 'success'
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.handoff-source-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.handoff-source-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          uv run --with 'PyYAML==6.0.3' python -m automation.discussion_task.science_proposal_review notify-handoff-failure --event "$GITHUB_EVENT_PATH"
+
+  agent:
+    if: ${{ github.event.action != 'discussion_proposal_review' && ((github.event.client_payload.source_repository || inputs.source_repository || 'OpenRSI-Foundation/OpenRSI-Index') != 'OpenRSI-Foundation/OpenRSI-X' || vars.RSI_X_BOT_ENABLED == 'true') }}
+    runs-on: [self-hosted, Linux, X64, rsi-task-worker, 'rsi-task-run-${{ github.run_id }}-${{ github.run_attempt }}']
+    permissions:
+      contents: read
+    env:
+      PYTHONPATH: ${{ github.workspace }}/trusted/skills
+      RSI_RECOVERY_ROOT: /rsi-recovery
+      RSI_SOURCE_REPOSITORY: ${{ github.event.client_payload.source_repository || inputs.source_repository || 'OpenRSI-Foundation/OpenRSI-Index' }}
+    outputs:
+      source_repository: ${{ steps.event.outputs.source_repository }}
+      source_name: ${{ steps.event.outputs.source_name }}
+      state_prefix: ${{ steps.event.outputs.state_prefix }}
+      branch: ${{ steps.final.outputs.branch }}
+      status: ${{ steps.final.outputs.status }}
+      slug: ${{ steps.final.outputs.slug }}
+      validation_attestation_sha256: ${{ steps.final.outputs.validation_attestation_sha256 }}
+      task_tree_sha256: ${{ steps.final.outputs.task_tree_sha256 }}
+      public_commit: ${{ steps.final.outputs.public_commit }}
+      publication_binding_sha256: ${{ steps.final.outputs.publication_binding_sha256 }}
+    steps:
+      - name: Checkout private Skills
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          path: trusted/skills
+
+      - name: Validate dispatch payload
+        id: event
+        env:
+          RSI_EVENT_NAME: ${{ github.event_name }}
+          RSI_EVENT_PATH: ${{ github.event_path }}
+          RSI_MANUAL_SOURCE: ${{ inputs.source_repository }}
+          RSI_MANUAL_NUMBER: ${{ inputs.source_discussion_number }}
+          RSI_MANUAL_DISCUSSION_NODE: ${{ inputs.source_discussion_node_id }}
+          RSI_MANUAL_COMMENT_NODE: ${{ inputs.triggering_comment_node_id }}
+          RSI_MANUAL_DRY_RUN: ${{ inputs.dry_run }}
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RSI_CONTROLLER_ROOT"
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          event_name = os.environ["RSI_EVENT_NAME"]
+          event = json.loads(Path(os.environ["RSI_EVENT_PATH"]).read_text())
+          if event_name == "repository_dispatch":
+              payload = event.get("client_payload")
+              legacy_required = {
+                  "source_repository",
+                  "discussion_number",
+                  "discussion_node_id",
+                  "triggering_comment_node_id",
+              }
+              required = legacy_required | {"trigger_kind"}
+              if not isinstance(payload, dict):
+                  raise SystemExit("invalid repository_dispatch payload")
+              if set(payload) == legacy_required:
+                  trigger_kind = "comment"
+              elif set(payload) == required:
+                  trigger_kind = payload["trigger_kind"]
+              else:
+                  raise SystemExit("invalid repository_dispatch payload")
+              if payload["source_repository"] not in {"OpenRSI-Foundation/OpenRSI-Index", "OpenRSI-Foundation/OpenRSI-X"}:
+                  raise SystemExit("invalid source repository")
+              number = payload["discussion_number"]
+              discussion_node = payload["discussion_node_id"]
+              comment_node = payload["triggering_comment_node_id"]
+              dry_run = False
+          elif event_name == "workflow_dispatch":
+              number = os.environ["RSI_MANUAL_NUMBER"]
+              discussion_node = os.environ["RSI_MANUAL_DISCUSSION_NODE"]
+              comment_node = os.environ["RSI_MANUAL_COMMENT_NODE"]
+              trigger_kind = "comment"
+              dry_run = os.environ["RSI_MANUAL_DRY_RUN"].lower() == "true"
+          else:
+              raise SystemExit("unsupported event")
+          if trigger_kind not in {"comment", "proposal_pass"}:
+              raise SystemExit("invalid trigger kind")
+          if isinstance(number, str) and number.isdecimal():
+              number = int(number)
+          if type(number) is not int or number <= 0:
+              raise SystemExit("invalid Discussion number")
+          node = re.compile(r"[A-Za-z0-9_-]+\Z")
+          if not isinstance(discussion_node, str) or node.fullmatch(discussion_node) is None:
+              raise SystemExit("invalid Discussion node")
+          if not isinstance(comment_node, str) or node.fullmatch(comment_node) is None:
+              raise SystemExit("invalid comment node")
+          from automation.discussion_task.source import SOURCE
+          source = payload["source_repository"] if event_name == "repository_dispatch" else (os.environ.get("RSI_MANUAL_SOURCE") or "OpenRSI-Foundation/OpenRSI-Index")
+          if source != SOURCE.repository:
+              raise SystemExit("source context mismatch")
+          dispatch = {
+              "source_repository": source,
+              "discussion_number": number,
+              "discussion_node_id": discussion_node,
+              "triggering_comment_node_id": comment_node,
+              "trigger_kind": trigger_kind,
+          }
+          root = Path(os.environ["RSI_CONTROLLER_ROOT"])
+          root.joinpath("dispatch.json").write_text(
+              json.dumps(dispatch, sort_keys=True, indent=2) + "\n"
+          )
+          with Path(os.environ["GITHUB_ENV"]).open("a") as stream:
+              stream.write(f"RSI_STATE_PREFIX={SOURCE.state_prefix}\nRSI_SOURCE_NAME={SOURCE.name}\n")
+          output = Path(os.environ["GITHUB_OUTPUT"])
+          with output.open("a", encoding="utf-8") as stream:
+              stream.write(f"source_repository={SOURCE.repository}\n")
+              stream.write(f"source_name={SOURCE.name}\n")
+              stream.write(f"state_prefix={SOURCE.state_prefix}\n")
+              stream.write(f"discussion_number={number}\n")
+              stream.write(f"discussion_node_id={discussion_node}\n")
+              stream.write(f"dry_run={'true' if dry_run else 'false'}\n")
+          PY
+
+      - name: Ensure trusted validation dependencies
+        run: |
+          set -euo pipefail
+          # Validation uses this Python, not the separate Harness virtualenv.
+          if ! python3 -c 'import yaml' >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y python3-yaml
+          fi
+          python3 -c 'import yaml'
+
+      - name: Create State read token
+        id: state-read-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_GITHUB_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: RSI-Task-State
+          permission-contents: read
+          # The controller explicitly DELETEs this token before any Codex call.
+          skip-token-revoke: true # zizmor: ignore[github-app] manually revoked before Codex
+
+      - name: Checkout private State main
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: OpenRSI-Foundation/RSI-Task-State
+          ref: main
+          token: ${{ steps.state-read-token.outputs.token }}
+          persist-credentials: false
+          path: trusted/state
+
+      - name: Select exact State branch with ephemeral authentication
+        id: state-select
+        env:
+          DISCUSSION_NUMBER: ${{ steps.event.outputs.discussion_number }}
+          RSI_STATE_READ_TOKEN: ${{ steps.state-read-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd trusted/state
+          test "$(git remote get-url origin)" = "https://github.com/OpenRSI-Foundation/RSI-Task-State"
+          test -z "$(git config --local --get-all http.https://github.com/.extraheader || true)"
+          askpass="$(mktemp)"
+          trap 'rm -f "$askpass"; unset RSI_STATE_GIT_PASSWORD GIT_ASKPASS GIT_TERMINAL_PROMPT' EXIT
+          printf '%s\n' '#!/bin/sh' 'case "$1" in *Username*) printf "%s\n" "x-access-token";; *) printf "%s\n" "$RSI_STATE_GIT_PASSWORD";; esac' > "$askpass"
+          chmod 700 "$askpass"
+          export RSI_STATE_GIT_PASSWORD="$RSI_STATE_READ_TOKEN"
+          export GIT_ASKPASS="$askpass"
+          export GIT_TERMINAL_PROMPT=0
+          branch="$RSI_STATE_PREFIX/$DISCUSSION_NUMBER"
+          if python3 -m automation.discussion_task.git_retry ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+            python3 -m automation.discussion_task.git_retry fetch --no-tags origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+            git checkout -B "$branch" "refs/remotes/origin/$branch"
+            printf '%s\n' 'branch_existed=true' >> "$GITHUB_OUTPUT"
+          else
+            ls_remote_status=$?
+            test "$ls_remote_status" -eq 2
+            python3 -m automation.discussion_task.git_retry fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+            git checkout -B "$branch" refs/remotes/origin/main
+            printf '%s\n' 'branch_existed=false' >> "$GITHUB_OUTPUT"
+          fi
+          printf 'expected_head=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          printf 'branch=%s\n' "$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Revoke State read token
+        if: always() && steps.state-read-token.outcome == 'success'
+        env:
+          RSI_STATE_READ_TOKEN: ${{ steps.state-read-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task.github_operations revoke-token --token-env RSI_STATE_READ_TOKEN
+          unset RSI_STATE_READ_TOKEN
+
+      - name: Create Public read token
+        id: public-read-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: OpenRSI-Index
+          permission-contents: read
+          # The controller explicitly DELETEs this token before any Codex call.
+          skip-token-revoke: true # zizmor: ignore[github-app] manually revoked before Codex
+
+      - name: Select immutable Public commit
+        id: public-revision
+        env:
+          GH_TOKEN: ${{ steps.public-read-token.outputs.token }}
+          RSI_STATE_BRANCH_EXISTED: ${{ steps.state-select.outputs.branch_existed }}
+        run: |
+          set -euo pipefail
+          remote_main_commit=''
+          if test "$RSI_STATE_BRANCH_EXISTED" = false; then
+            remote_value="$(python3 -m automation.discussion_task.github_operations public-commit)"
+            if [[ ! "$remote_value" =~ ^([0-9a-f]{40})$ ]]; then
+              echo 'Public main did not resolve to one exact commit' >&2
+              exit 1
+            fi
+            remote_main_commit="${BASH_REMATCH[1]}"
+          elif test "$RSI_STATE_BRANCH_EXISTED" != true; then
+            echo 'invalid State branch selection result' >&2
+            exit 1
+          fi
+          selected="$(python3 -m automation.discussion_task.public_revision \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --branch-existed "$RSI_STATE_BRANCH_EXISTED" \
+            --remote-main-commit "$remote_main_commit")"
+          printf 'public_commit=%s\n' "$selected" >> "$GITHUB_OUTPUT"
+
+      - name: Create prepare Discussion App token
+        id: prepare-discussion-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: ${{ env.RSI_SOURCE_NAME }}
+          permission-discussions: write
+          permission-members: read
+
+      - name: Authoritative controller prepare
+        id: prepare
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.prepare-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.prepare-discussion-token.outputs.app-slug }}
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_DRY_RUN: ${{ steps.event.outputs.dry_run }}
+          RSI_PUBLIC_COMMIT: ${{ steps.public-revision.outputs.public_commit }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/agent-workspace/run"
+          args=(
+            --dispatch "$RSI_CONTROLLER_ROOT/dispatch.json"
+            --materialize-observations
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json"
+            --preparation-out "$GITHUB_WORKSPACE/agent-workspace/run/preparation.json"
+            --proposal-out "$GITHUB_WORKSPACE/agent-workspace/run/proposal.md"
+            --feedback-out "$GITHUB_WORKSPACE/agent-workspace/run/feedback.json"
+            --comments-out "$RSI_CONTROLLER_ROOT/comments.json"
+            --skills-commit "$GITHUB_SHA"
+            --public-commit "$RSI_PUBLIC_COMMIT"
+          )
+          if test "$RSI_DRY_RUN" = true; then
+            args+=(--dry-run --materialize-local-inputs)
+          fi
+          python3 -m automation.discussion_task prepare "${args[@]}" > "$RSI_CONTROLLER_ROOT/prepare-result.json"
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          root = Path(os.environ["RSI_CONTROLLER_ROOT"])
+          value = json.loads(root.joinpath("prepare-result.json").read_text())
+          if set(value) != {"changed", "command", "dry_run", "mode", "ok", "preparation_sha256", "state_changed"}:
+              raise SystemExit("invalid prepare response")
+          if value["ok"] is not True or value["command"] != "prepare":
+              raise SystemExit("prepare failed")
+          if value["mode"] not in {"ASSUME", "REVISE", "GENERATE", "STATUS", "NOOP"}:
+              raise SystemExit("invalid prepare mode")
+          if re.fullmatch(r"[0-9a-f]{64}", value["preparation_sha256"]) is None:
+              raise SystemExit("invalid preparation digest")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"mode={value['mode']}\n")
+              stream.write(f"changed={'true' if value['changed'] else 'false'}\n")
+              stream.write(f"state_changed={'true' if value['state_changed'] else 'false'}\n")
+              stream.write(f"preparation_sha256={value['preparation_sha256']}\n")
+          PY
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Restore verified completed work after fresh authority check
+        id: recovery
+        if: steps.event.outputs.dry_run != 'true' && steps.prepare.outcome == 'success'
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_EXPECTED_STATE_HEAD: ${{ steps.state-select.outputs.expected_head }}
+        run: |
+          set -euo pipefail
+          sudo env "RSI_SOURCE_REPOSITORY=$RSI_SOURCE_REPOSITORY" "PYTHONPATH=$GITHUB_WORKSPACE/trusted/skills" \
+            "GITHUB_WORKSPACE=$GITHUB_WORKSPACE" "GITHUB_REPOSITORY=$GITHUB_REPOSITORY" \
+            "GITHUB_RUN_ID=$GITHUB_RUN_ID" "GITHUB_SHA=$GITHUB_SHA" "GITHUB_OUTPUT=$GITHUB_OUTPUT" \
+            "RSI_CONTROLLER_ROOT=$RSI_CONTROLLER_ROOT" "RSI_RECOVERY_ROOT=$RSI_RECOVERY_ROOT" \
+            "RSI_EXPECTED_STATE_HEAD=$RSI_EXPECTED_STATE_HEAD" \
+            "RSI_RUNNER_UID=$(id -u)" "RSI_RUNNER_GID=$(id -g)" \
+            python3 -m automation.discussion_task.recovery_checkpoint restore
+
+      - name: Post initial task progress
+        id: progress-start
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'ASSUME' || steps.prepare.outputs.mode == 'REVISE' || steps.prepare.outputs.mode == 'GENERATE'))
+        continue-on-error: true
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.prepare-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.prepare-discussion-token.outputs.app-slug }}
+          EXPECTED_PREPARATION_SHA256: ${{ steps.prepare.outputs.preparation_sha256 }}
+          RSI_MODE: ${{ steps.prepare.outputs.mode }}
+        run: |
+          set -euo pipefail
+          case "$RSI_MODE" in
+            ASSUME|REVISE) phase=assumptions ;;
+            GENERATE) phase=generation ;;
+            *) exit 0 ;;
+          esac
+          python3 -m automation.discussion_task post-reply \
+            --preparation "$GITHUB_WORKSPACE/agent-workspace/run/preparation.json" \
+            --expected-preparation-sha256 "$EXPECTED_PREPARATION_SHA256" \
+            --kind progress \
+            --progress "$phase"
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Checkout immutable Public Harness evidence
+        if: steps.recovery.outputs.restored != 'true'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: OpenRSI-Foundation/OpenRSI-Index
+          ref: ${{ steps.public-revision.outputs.public_commit }}
+          token: ${{ steps.public-read-token.outputs.token }}
+          persist-credentials: false
+          path: trusted/public
+
+      - name: Verify resolved Public commit
+        if: steps.recovery.outputs.restored != 'true'
+        env:
+          RSI_PUBLIC_COMMIT: ${{ steps.public-revision.outputs.public_commit }}
+        run: |
+          set -euo pipefail
+          resolved="$(git -C trusted/public rev-parse HEAD)"
+          test "$resolved" = "$RSI_PUBLIC_COMMIT"
+
+      - name: Revoke Public read token
+        if: always() && steps.public-read-token.outcome == 'success'
+        env:
+          RSI_PUBLIC_READ_TOKEN: ${{ steps.public-read-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task.github_operations revoke-token --token-env RSI_PUBLIC_READ_TOKEN
+          unset RSI_PUBLIC_READ_TOKEN
+
+      - name: Stage immutable Public Harness evidence for Agent
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'ASSUME' || steps.prepare.outputs.mode == 'REVISE' || steps.prepare.outputs.mode == 'GENERATE'))
+        run: |
+          set -euo pipefail
+          test ! -e agent-workspace/public-evidence/RSI-Harness
+          mkdir -p agent-workspace/public-evidence
+          cp -a trusted/public/RSI-Harness agent-workspace/public-evidence/RSI-Harness
+          test -f agent-workspace/public-evidence/RSI-Harness/pyproject.toml
+          test -f agent-workspace/public-evidence/RSI-Harness/uv.lock
+          test ! -e agent-workspace/public-evidence/RSI-Harness/.venv
+
+      - name: Install uv from GitHub for pinned RSI-Harness
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'ASSUME' || steps.prepare.outputs.mode == 'REVISE' || steps.prepare.outputs.mode == 'GENERATE'))
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+        with:
+          version: "0.6.5"
+          enable-cache: false
+
+      - name: Prepare pinned RSI-Harness compiler environment
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'ASSUME' || steps.prepare.outputs.mode == 'REVISE' || steps.prepare.outputs.mode == 'GENERATE'))
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ github.workspace }}/agent-workspace/public-evidence/RSI-Harness/.venv
+          UV_LINK_MODE: copy
+        run: |
+          set -euo pipefail
+          uv sync --frozen --no-dev --python 3.12 \
+            --project agent-workspace/public-evidence/RSI-Harness
+
+      - name: Select Codex model for runner backend
+        id: codex-backend
+        if: steps.recovery.outputs.restored != 'true'
+        run: |
+          set -euo pipefail
+          model=gpt-6-astra
+          effort=xhigh
+          printf 'model=%s\neffort=%s\n' "$model" "$effort" >> "$GITHUB_OUTPUT"
+          printf 'Codex model: %s; reasoning effort: %s\n' "$model" "$effort"
+
+      - name: Install Codex Linux sandbox
+        if: steps.recovery.outputs.restored != 'true'
+        run: |
+          set -euo pipefail
+          if ! test -x /usr/bin/bwrap; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y bubblewrap
+          fi
+          test -x /usr/bin/bwrap
+          /usr/bin/bwrap --version
+
+      - name: Build isolated Agent workspace
+        if: steps.recovery.outputs.restored != 'true'
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          RSI_CODEX_AUTH_FILE="/run/rsi-codex/auth.json"
+          test -f "$RSI_CODEX_AUTH_FILE"
+          test ! -L "$RSI_CODEX_AUTH_FILE"
+          test "$(stat -c %a "$RSI_CODEX_AUTH_FILE")" = 600
+          RSI_CODEX_UID="$(stat -c %u "$RSI_CODEX_AUTH_FILE")"
+          test -z "$(getent passwd "$RSI_CODEX_UID" || true)"
+          if id rsi-codex >/dev/null 2>&1; then
+            echo 'reserved Agent account already exists' >&2
+            exit 1
+          fi
+          if getent group rsi-codex >/dev/null 2>&1; then
+            echo 'reserved Agent group already exists' >&2
+            exit 1
+          fi
+          sudo groupadd rsi-codex
+          sudo useradd --uid "$RSI_CODEX_UID" --gid rsi-codex \
+            --no-create-home --home-dir "$GITHUB_WORKSPACE/agent-workspace" \
+            --shell /bin/bash rsi-codex
+          test "$(id -G rsi-codex)" = "$(id -g rsi-codex)"
+          sudo install -m 0440 -o root -g root \
+            trusted/skills/automation/sudoers/rsi-codex /etc/sudoers.d/rsi-codex
+          sudo visudo -cf /etc/sudoers.d/rsi-codex
+          RSI_CODEX_EFFECTIVE_CONFIG="$RSI_CONTROLLER_ROOT/codex-config.toml"
+          codex_config_args=(
+            --base trusted/skills/automation/codex-home/config.toml
+            --output "$RSI_CONTROLLER_ROOT/codex-config.toml"
+          )
+          if test -n "${RSI_CODEX_PROVIDER_CONFIG:-}"; then
+            codex_config_args+=(--provider-config "$RSI_CODEX_PROVIDER_CONFIG")
+          fi
+          python3 -m automation.runner.codex_config "${codex_config_args[@]}"
+          RSI_CODEX_HOME_ROOT="${RUNNER_TEMP}/rsi-codex-homes"
+          sudo install -d -m 0755 -o root -g root "$RSI_CODEX_HOME_ROOT"
+          for phase in assumptions generation-zero initial-review generation-one rereview generation-two; do
+            home="$RSI_CODEX_HOME_ROOT/$phase"
+            sudo install -d -m 0755 -o rsi-codex -g rsi-codex "$home"
+            sudo install -m 0644 -o "$(id -u)" -g "$(id -g)" \
+              "$RSI_CODEX_EFFECTIVE_CONFIG" "$home/config.toml"
+            sudo -u rsi-codex -- ln -s "$RSI_CODEX_AUTH_FILE" "$home/auth.json"
+          done
+          mkdir -p agent-workspace/.agents/skills agent-workspace/.codex agent-workspace/.git agent-workspace/.schemas agent-workspace/run agent-workspace/slots agent-workspace/output
+          cp -a trusted/skills/.agents/skills/harbor-task-agent agent-workspace/.agents/skills/harbor-task-agent
+          cp -a trusted/skills/.agents/skills/task-validation agent-workspace/.agents/skills/task-validation
+          cp -a trusted/skills/.agents/skills/science-task-agent agent-workspace/.agents/skills/science-task-agent
+          cp -a trusted/skills/.agents/skills/task-intake agent-workspace/.agents/skills/task-intake
+          cp -a trusted/skills/.agents/skills/rsi-proposal-interview agent-workspace/.agents/skills/rsi-proposal-interview
+          cp -a trusted/skills/.agents/skills/proposal-agent agent-workspace/.agents/skills/proposal-agent
+          cp -a trusted/skills/.agents/skills/trajectory-auditor agent-workspace/.agents/skills/trajectory-auditor
+          cp -a trusted/skills/.agents/skills/harbor-task-validator agent-workspace/.agents/skills/harbor-task-validator
+          cp -a trusted/skills/.agents/skills/rsi-task-runner agent-workspace/.agents/skills/rsi-task-runner
+          cp -a trusted/skills/.agents/skills/cluster-harbor-task-validator agent-workspace/.agents/skills/cluster-harbor-task-validator
+          cp -a trusted/skills/.agents/skills/cluster-rsi-task-runner agent-workspace/.agents/skills/cluster-rsi-task-runner
+          python3 trusted/skills/automation/discussion_task/pipeline.py prepare agent-workspace/run/proposal.md
+          if python3 -c 'import json; import sys; sys.exit(json.load(open("agent-workspace/run/pipeline.json"))["pipeline"] != "science")'; then
+            test "${RSI_SCIENCE_PIPELINE_ENABLED:-}" = true
+          fi
+          install -m 0444 trusted/skills/automation/schemas/openai/assumptions.schema.json agent-workspace/.schemas/assumptions.schema.json
+          install -m 0444 trusted/skills/automation/schemas/openai/generation.schema.json agent-workspace/.schemas/generation.schema.json
+          install -m 0444 trusted/skills/automation/schemas/openai/review.schema.json agent-workspace/.schemas/review.schema.json
+          test "$(find agent-workspace/.schemas -mindepth 1 -maxdepth 1 -type f | wc -l)" -eq 3
+          test -z "$(find agent-workspace/.schemas -mindepth 1 -maxdepth 1 ! -type f -print -quit)"
+          for schema in assumptions generation review; do
+            cmp "trusted/skills/automation/schemas/openai/${schema}.schema.json" "agent-workspace/.schemas/${schema}.schema.json"
+            test "$(stat -c %h "agent-workspace/.schemas/${schema}.schema.json")" = 1
+          done
+          sudo chown -R root:root agent-workspace
+          sudo chmod -R a-w agent-workspace/.agents/skills
+          if test -d agent-workspace/public-evidence; then
+            sudo chmod -R a-w agent-workspace/public-evidence
+          fi
+          sudo chown "$(id -u):$(id -g)" agent-workspace agent-workspace/run agent-workspace/slots
+          sudo chown rsi-codex:"$(id -gn)" agent-workspace/output
+          sudo chmod 0755 agent-workspace/run agent-workspace/slots
+          sudo chmod 0770 agent-workspace/output
+          sudo chmod 0755 agent-workspace agent-workspace/.agents agent-workspace/.agents/skills
+          sudo chmod 0555 agent-workspace/.codex agent-workspace/.git
+          sudo chmod 0555 agent-workspace/.schemas
+          sudo chmod 0444 agent-workspace/.schemas/*.schema.json
+          if test -f trusted/state/agent/confirmation.md; then cp trusted/state/agent/confirmation.md agent-workspace/run/confirmation.md; fi
+          if test -f trusted/state/agent/evidence.md; then cp trusted/state/agent/evidence.md agent-workspace/run/evidence.md; fi
+          if test -f trusted/state/agent/assumptions.md; then cp trusted/state/agent/assumptions.md agent-workspace/run/assumptions.md; fi
+          if test -f trusted/state/agent/handoff.md; then cp trusted/state/agent/handoff.md agent-workspace/run/handoff.md; fi
+          if test -f trusted/state/agent/generation-result.json; then cp trusted/state/agent/generation-result.json agent-workspace/run/prior-generation-result.json; fi
+          if test -f trusted/state/agent/reviews.json; then cp trusted/state/agent/reviews.json agent-workspace/run/prior-reviews.json; fi
+          chmod 0444 agent-workspace/run/* 2>/dev/null || true
+          test ! -e agent-workspace/slots/assumptions
+          test ! -e agent-workspace/slots/generation-zero
+          test ! -e agent-workspace/slots/initial-review
+          test ! -e agent-workspace/slots/generation-one
+          test ! -e agent-workspace/slots/rereview
+          test ! -e agent-workspace/slots/generation-two
+          sudo chown -R root:"$(id -gn)" trusted/skills
+          sudo chmod -R o-rwx,g-w trusted/skills
+          chmod -R u+rwX,go-rwx trusted/state trusted/public
+          mkdir -p "$RSI_CONTROLLER_ROOT"
+          chmod 0700 "$RSI_CONTROLLER_ROOT"
+
+      - name: Verify isolated Agent runtime permissions
+        if: steps.recovery.outputs.restored != 'true'
+        run: |
+          set -euo pipefail
+          expected="${RUNNER_TEMP}/rsi-codex-homes/assumptions"
+          effective_home="$(sudo -u rsi-codex -- printenv HOME)"
+          effective_codex_home="$(
+            CODEX_HOME="$expected" sudo -u rsi-codex -- printenv CODEX_HOME || true
+          )"
+          sudo -u rsi-codex -- id
+          printf 'rsi-codex HOME=%s\n' "$effective_home"
+          printf 'rsi-codex CODEX_HOME=%s\n' "${effective_codex_home:-<unset>}"
+          if sudo -u rsi-codex -- test -w "$effective_home"; then
+            echo 'rsi-codex HOME is writable'
+          else
+            echo 'rsi-codex HOME is not writable'
+          fi
+          sudo -u rsi-codex -- test -x "$GITHUB_WORKSPACE"
+          test -x "$GITHUB_WORKSPACE/trusted/skills"
+          test -r "$GITHUB_WORKSPACE/trusted/skills/automation/discussion_task/cli.py"
+          sudo -u rsi-codex -- test ! -x "$GITHUB_WORKSPACE/trusted/skills"
+          if sudo -u rsi-codex -- /bin/ls "$GITHUB_WORKSPACE/trusted/skills" >/dev/null 2>&1; then
+            echo 'isolated Agent can list the private checkout' >&2
+            exit 1
+          fi
+          for private_path in \
+            automation/discussion_task/cli.py \
+            .github/workflows/discussion-task-worker.yml \
+            automation/codex-home/config.toml \
+            README.md \
+            rubrics/task-proposal.md \
+            .agents/skills/proposal-agent/SKILL.md; do
+            if sudo -u rsi-codex -- test -r "$GITHUB_WORKSPACE/trusted/skills/$private_path"; then
+              echo 'isolated Agent can read a private checkout file' >&2
+              exit 1
+            fi
+          done
+          sudo -u rsi-codex -- test -r "$GITHUB_WORKSPACE/agent-workspace/.agents/skills/harbor-task-agent/SKILL.md"
+          sudo -u rsi-codex -- test -r "$GITHUB_WORKSPACE/agent-workspace/.schemas/assumptions.schema.json"
+          sudo -u rsi-codex -- test -r "$GITHUB_WORKSPACE/agent-workspace/.schemas/generation.schema.json"
+          sudo -u rsi-codex -- test -r "$GITHUB_WORKSPACE/agent-workspace/.schemas/review.schema.json"
+          sudo -u rsi-codex -- test -r "$GITHUB_WORKSPACE/agent-workspace/run"
+          sudo -u rsi-codex -- test -w "$GITHUB_WORKSPACE/agent-workspace/output"
+          sudo -u rsi-codex -- test -w "$expected"
+          sudo -u rsi-codex -- test -r "$expected/auth.json"
+          sudo -u rsi-codex -- test -w "$expected/auth.json"
+          probe="$expected/.permission-probe"
+          sudo -u rsi-codex -- touch "$probe"
+          sudo -u rsi-codex -- rm -f "$probe"
+          test "$effective_codex_home" = "$expected"
+          sudo -u rsi-codex -- env "CODEX_HOME=$expected" \
+            /usr/local/bin/codex sandbox \
+            --permission-profile rsi-workspace \
+            --cd "$GITHUB_WORKSPACE/agent-workspace" \
+            /bin/sh -c \
+            'test ! -r /run/rsi-codex/auth.json && test -r .agents/skills/harbor-task-agent/SKILL.md && test -r .schemas/assumptions.schema.json && test -r run && test -w output'
+          if test -d "$GITHUB_WORKSPACE/agent-workspace/public-evidence/RSI-Harness"; then
+            harness="$GITHUB_WORKSPACE/agent-workspace/public-evidence/RSI-Harness"
+            sudo -u rsi-codex -- test -r "$harness/pyproject.toml"
+            sudo -u rsi-codex -- test -x "$harness/.venv/bin/python"
+            if sudo -u rsi-codex -- test -w "$harness/pyproject.toml"; then
+              echo 'immutable Public Harness evidence is writable' >&2
+              exit 1
+            fi
+            for profile in rsi-workspace rsi-read-only; do
+              sudo -u rsi-codex -- env "CODEX_HOME=$expected" \
+                /usr/local/bin/codex sandbox \
+                --permission-profile "$profile" \
+                --cd "$GITHUB_WORKSPACE/agent-workspace" \
+                /bin/sh -c \
+                'test -r public-evidence/RSI-Harness/pyproject.toml && test -x public-evidence/RSI-Harness/.venv/bin/python && test ! -w public-evidence/RSI-Harness/pyproject.toml'
+            done
+          fi
+
+      - name: Capture verified Agent context
+        id: agent-context
+        if: steps.recovery.outputs.restored != 'true' && (steps.prepare.outputs.mode != 'NOOP' && steps.prepare.outputs.mode != 'STATUS')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          root = Path(os.environ["RSI_CONTROLLER_ROOT"])
+          preparation = json.loads(Path("agent-workspace/run/preparation.json").read_text())
+          author = preparation["candidate_state"]["source"]["author_login"]
+          if not isinstance(author, str) or re.fullmatch(r"[A-Za-z0-9-]{1,39}", author) is None:
+              raise SystemExit("invalid verified author")
+          Path("agent-workspace/run/comments.json").write_bytes(root.joinpath("comments.json").read_bytes())
+          Path("agent-workspace/run/comments.json").chmod(0o444)
+          for name in ("preparation.json", "proposal.md", "feedback.json", "comments.json"):
+              root.joinpath(name).write_bytes(Path("agent-workspace/run", name).read_bytes())
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"author_login={author}\n")
+          PY
+
+      - name: Bind exact confirmation
+        if: steps.recovery.outputs.restored != 'true' && (steps.prepare.outputs.mode == 'GENERATE' && steps.event.outputs.dry_run != 'true')
+        env:
+          EXPECTED_PREPARATION_SHA256: ${{ steps.prepare.outputs.preparation_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task bind-confirmation \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --preparation "$GITHUB_WORKSPACE/agent-workspace/run/preparation.json" \
+            --expected-preparation-sha256 "$EXPECTED_PREPARATION_SHA256" \
+            --confirmation "$GITHUB_WORKSPACE/trusted/state/agent/confirmation.md"
+          install -m 0444 \
+            "$GITHUB_WORKSPACE/trusted/state/agent/confirmation.md" \
+            "$GITHUB_WORKSPACE/agent-workspace/run/confirmation.md"
+
+      - name: Open assumption output slot
+        if: steps.recovery.outputs.restored != 'true' && (steps.prepare.outputs.mode == 'ASSUME' || steps.prepare.outputs.mode == 'REVISE')
+        run: |
+          set -euo pipefail
+          test ! -e agent-workspace/slots/assumptions
+          sudo install -d -m 0700 -o rsi-codex -g "$(id -gn)" agent-workspace/slots/assumptions
+          sudo install -m 0600 -o rsi-codex -g rsi-codex /dev/null agent-workspace/slots/assumptions/result.json
+
+      - name: Run assumption review
+        id: assumptions-agent
+        if: steps.recovery.outputs.restored != 'true' && (steps.prepare.outputs.mode == 'ASSUME' || steps.prepare.outputs.mode == 'REVISE')
+        uses: ./trusted/skills/automation/actions/codex-chatgpt
+        with:
+          working-directory: ${{ github.workspace }}/agent-workspace
+          permission-profile: rsi-workspace
+          prompt-file: ${{ github.workspace }}/trusted/skills/automation/prompts/assumptions.md
+          output-file: ${{ github.workspace }}/agent-workspace/slots/assumptions/result.json
+          output-schema-file: ${{ github.workspace }}/agent-workspace/.schemas/assumptions.schema.json
+          model: ${{ steps.codex-backend.outputs.model }}
+          effort: ${{ steps.codex-backend.outputs.effort }}
+          codex-home: ${{ runner.temp }}/rsi-codex-homes/assumptions
+          codex-args: '[]'
+          safety-strategy: unprivileged-user
+          codex-user: rsi-codex
+          allow-users: ${{ steps.agent-context.outputs.author_login }}
+          allow-bot-users: ${{ format('{0}[bot]', steps.prepare-discussion-token.outputs.app-slug) }}
+
+      - name: Stop assumption Agent processes
+        if: steps.recovery.outputs.restored != 'true' && (always() && steps.assumptions-agent.outcome != 'skipped')
+        env:
+          RSI_CODEX_USER: rsi-codex
+        run: |
+          set -euo pipefail
+          uid="$(id -u "$RSI_CODEX_USER")"
+          if pgrep -u "$uid" >/dev/null 2>&1; then
+            sudo kill -TERM $(pgrep -u "$uid") || true
+            for unused in 1 2 3 4 5; do
+              pgrep -u "$uid" >/dev/null 2>&1 || break
+              sleep 1
+            done
+          fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then
+            sudo kill -KILL $(pgrep -u "$uid") || true
+          fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then
+            echo 'Agent processes remained' >&2
+            exit 1
+          fi
+
+      - name: Apply assumption result
+        id: assumptions
+        if: steps.recovery.outputs.restored != 'true' && (steps.assumptions-agent.outcome == 'success')
+        env:
+          EXPECTED_PREPARATION_SHA256: ${{ steps.prepare.outputs.preparation_sha256 }}
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_DRY_RUN: ${{ steps.event.outputs.dry_run }}
+        run: |
+          set -euo pipefail
+          mkdir -p trusted/state/agent agent-workspace/output
+          sudo env "RSI_SOURCE_REPOSITORY=$RSI_SOURCE_REPOSITORY" "PYTHONPATH=$GITHUB_WORKSPACE/trusted/skills" python3 \
+            -m automation.discussion_task.capture_agent_result \
+            --slot-directory "$GITHUB_WORKSPACE/agent-workspace/slots/assumptions" \
+            --destination "$RSI_CONTROLLER_ROOT/assumptions-result.json" \
+            --expected-agent-uid "$(id -u rsi-codex)" \
+            --runner-uid "$(id -u)" \
+            --runner-gid "$(id -g)"
+          install -m 0444 "$RSI_CONTROLLER_ROOT/assumptions-result.json" agent-workspace/run/assumptions-result.json
+          sudo rm -rf -- agent-workspace/slots/assumptions
+          args=(
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json"
+            --preparation "$GITHUB_WORKSPACE/agent-workspace/run/preparation.json"
+            --expected-preparation-sha256 "$EXPECTED_PREPARATION_SHA256"
+            --result "$RSI_CONTROLLER_ROOT/assumptions-result.json"
+            --proposal "$GITHUB_WORKSPACE/agent-workspace/run/proposal.md"
+            --feedback "$GITHUB_WORKSPACE/agent-workspace/run/feedback.json"
+            --comments "$GITHUB_WORKSPACE/agent-workspace/run/comments.json"
+            --output-root "$GITHUB_WORKSPACE/agent-workspace/output"
+            --confirmation-out "$GITHUB_WORKSPACE/trusted/state/agent/confirmation.md"
+            --evidence-out "$GITHUB_WORKSPACE/trusted/state/agent/evidence.md"
+            --assumptions-out "$GITHUB_WORKSPACE/trusted/state/agent/assumptions.md"
+            --handoff-out "$GITHUB_WORKSPACE/trusted/state/agent/handoff.md"
+            --public-reply-out "$RSI_CONTROLLER_ROOT/assumption-reply.json"
+          )
+          if test "$RSI_DRY_RUN" = true; then args+=(--dry-run); fi
+          python3 -m automation.discussion_task apply-assumptions "${args[@]}" > "$RSI_CONTROLLER_ROOT/assumptions-apply.json"
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          root = Path(os.environ["RSI_CONTROLLER_ROOT"])
+          value = json.loads(root.joinpath("assumptions-apply.json").read_text())
+          common_keys = {
+              "auto_bound", "changed", "command", "confirmation_version", "dry_run",
+              "ok", "phase", "replayed", "status",
+          }
+          status = value.get("status")
+          phase = value.get("phase")
+          auto_bound = value.get("auto_bound")
+          digest = value.get("reply_artifact_sha256")
+          reply_kind = value.get("reply_kind")
+          changed = value.get("changed")
+          if (
+              type(value) is not dict
+              or value.get("ok") is not True
+              or value.get("command") != "apply-assumptions"
+              or type(value.get("confirmation_version")) is not int
+              or value["confirmation_version"] < 0
+              or type(changed) is not bool
+              or type(value.get("replayed")) is not bool
+              or type(value.get("dry_run")) is not bool
+              or value["dry_run"] is not (os.environ["RSI_DRY_RUN"] == "true")
+              or type(auto_bound) is not bool
+          ):
+              raise SystemExit("invalid assumption controller result")
+          if status == "READY":
+              if (
+                  set(value) != common_keys
+                  or phase != "CONFIRMED"
+                  or auto_bound is not True
+                  or digest is not None
+                  or reply_kind is not None
+              ):
+                  raise SystemExit("invalid ready assumption controller result")
+          elif status == "BLOCKED":
+              if (
+                  set(value) != common_keys | {"reply_artifact_sha256", "reply_kind"}
+                  or phase != "ASSUMPTIONS"
+                  or auto_bound is not False
+                  or re.fullmatch(r"[0-9a-f]{64}", digest or "") is None
+                  or reply_kind != "blocked"
+              ):
+                  raise SystemExit("invalid blocked assumption controller result")
+          else:
+              raise SystemExit("invalid assumption controller status")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"status={value['status']}\n")
+              stream.write(f"phase={value['phase']}\n")
+              stream.write(f"auto_bound={'true' if value['auto_bound'] else 'false'}\n")
+              stream.write(f"changed={'true' if changed else 'false'}\n")
+              if digest is not None:
+                  stream.write(f"reply_artifact_sha256={digest}\n")
+                  stream.write(f"reply_kind={reply_kind}\n")
+          PY
+
+      - name: Create accepted Discussion App token
+        id: accepted-discussion-token
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')
+        continue-on-error: true
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: ${{ env.RSI_SOURCE_NAME }}
+          permission-discussions: write
+          permission-members: read
+
+      - name: Post accepted assumptions reply
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true' && steps.accepted-discussion-token.outcome == 'success')
+        continue-on-error: true
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.accepted-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.accepted-discussion-token.outputs.app-slug }}
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task post-reply \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --comments "$RSI_CONTROLLER_ROOT/comments.json" \
+            --kind accepted
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Install auto-bound generation contract
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')
+        run: |
+          set -euo pipefail
+          install -m 0444 \
+            "$GITHUB_WORKSPACE/trusted/state/agent/confirmation.md" \
+            "$GITHUB_WORKSPACE/agent-workspace/run/confirmation.md"
+          install -m 0444 \
+            "$GITHUB_WORKSPACE/trusted/state/agent/handoff.md" \
+            "$GITHUB_WORKSPACE/agent-workspace/run/handoff.md"
+
+      - name: Post task generation progress
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')
+        continue-on-error: true
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.accepted-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.accepted-discussion-token.outputs.app-slug }}
+          EXPECTED_PREPARATION_SHA256: ${{ steps.prepare.outputs.preparation_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task post-reply \
+            --preparation "$GITHUB_WORKSPACE/agent-workspace/run/preparation.json" \
+            --expected-preparation-sha256 "$EXPECTED_PREPARATION_SHA256" \
+            --kind progress \
+            --progress generation
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Open generation output slot
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')))
+        run: |
+          set -euo pipefail
+          test ! -e agent-workspace/slots/generation-zero
+          sudo install -d -m 0700 -o rsi-codex -g "$(id -gn)" agent-workspace/slots/generation-zero
+          sudo install -m 0600 -o rsi-codex -g rsi-codex /dev/null agent-workspace/slots/generation-zero/result.json
+
+      - name: Run initial generation
+        id: generation-agent
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')))
+        uses: ./trusted/skills/automation/actions/codex-chatgpt
+        with:
+          working-directory: ${{ github.workspace }}/agent-workspace
+          permission-profile: rsi-workspace
+          prompt-file: ${{ github.workspace }}/trusted/skills/automation/prompts/generate.md
+          output-file: ${{ github.workspace }}/agent-workspace/slots/generation-zero/result.json
+          output-schema-file: ${{ github.workspace }}/agent-workspace/.schemas/generation.schema.json
+          model: ${{ steps.codex-backend.outputs.model }}
+          effort: ${{ steps.codex-backend.outputs.effort }}
+          codex-home: ${{ runner.temp }}/rsi-codex-homes/generation-zero
+          codex-args: '[]'
+          safety-strategy: unprivileged-user
+          codex-user: rsi-codex
+          allow-users: ${{ steps.agent-context.outputs.author_login }}
+          allow-bot-users: ${{ format('{0}[bot]', steps.prepare-discussion-token.outputs.app-slug) }}
+
+      - name: Stop generation Agent processes
+        if: steps.recovery.outputs.restored != 'true' && (always() && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true'))) && steps.generation-agent.outcome != 'skipped')
+        env:
+          RSI_CODEX_USER: rsi-codex
+        run: |
+          set -euo pipefail
+          uid="$(id -u "$RSI_CODEX_USER")"
+          if pgrep -u "$uid" >/dev/null 2>&1; then
+            sudo kill -TERM $(pgrep -u "$uid") || true
+            for unused in 1 2 3 4 5; do pgrep -u "$uid" >/dev/null 2>&1 || break; sleep 1; done
+          fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then sudo kill -KILL $(pgrep -u "$uid") || true; fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then echo 'Agent processes remained' >&2; exit 1; fi
+
+      - name: Parse initial generation result
+        id: generation-zero
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-agent.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          sudo env "RSI_SOURCE_REPOSITORY=$RSI_SOURCE_REPOSITORY" "PYTHONPATH=$GITHUB_WORKSPACE/trusted/skills" python3 \
+            -m automation.discussion_task.capture_agent_result \
+            --slot-directory "$GITHUB_WORKSPACE/agent-workspace/slots/generation-zero" \
+            --destination "$RSI_CONTROLLER_ROOT/generation-zero.json" \
+            --expected-agent-uid "$(id -u rsi-codex)" \
+            --runner-uid "$(id -u)" \
+            --runner-gid "$(id -g)"
+          install -m 0400 "$RSI_CONTROLLER_ROOT/generation-zero.json" "$RSI_CONTROLLER_ROOT/generation-zero-raw.json"
+          sudo rm -rf -- agent-workspace/slots/generation-zero
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from automation.discussion_task.agent_results import recover_generation_result
+
+          protected = Path(os.environ["RSI_CONTROLLER_ROOT"]).joinpath("generation-zero.json")
+          normalized, result, contract_error = recover_generation_result(
+              protected.read_bytes(), expected_correction_count=0
+          )
+          if contract_error is not None:
+              protected.write_text(json.dumps(normalized, sort_keys=True, indent=2) + "\n")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"status={result.status.value}\nslug={result.slug}\n")
+          PY
+          install -m 0444 "$RSI_CONTROLLER_ROOT/generation-zero.json" agent-workspace/run/generation-zero.json
+
+      # Generation can outlast the prepare/accepted tokens' one-hour lifetime.
+      - name: Create validation progress Discussion App token
+        id: validation-progress-discussion-token
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-zero.outputs.status == 'READY')
+        continue-on-error: true
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: ${{ env.RSI_SOURCE_NAME }}
+          permission-discussions: write
+          permission-members: read
+
+      - name: Post task validation progress
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-zero.outputs.status == 'READY')
+        continue-on-error: true
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.validation-progress-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.validation-progress-discussion-token.outputs.app-slug }}
+          EXPECTED_PREPARATION_SHA256: ${{ steps.prepare.outputs.preparation_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task post-reply \
+            --preparation "$GITHUB_WORKSPACE/agent-workspace/run/preparation.json" \
+            --expected-preparation-sha256 "$EXPECTED_PREPARATION_SHA256" \
+            --kind progress \
+            --progress validation
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Validate initial generated edit
+        id: validation-zero
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-zero.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_GENERATED_SLUG: ${{ steps.generation-zero.outputs.slug }}
+        run: |
+          set -euo pipefail
+          validation_rc=0
+          python3 trusted/skills/automation/discussion_task/pipeline.py validate \
+            "agent-workspace/output/$RSI_GENERATED_SLUG" \
+            --proposal "$GITHUB_WORKSPACE/agent-workspace/run/proposal.md" \
+            --harness-root agent-workspace/public-evidence/RSI-Harness \
+            --json > "$RSI_CONTROLLER_ROOT/validation-zero.json" || validation_rc=$?
+          test -s "$RSI_CONTROLLER_ROOT/validation-zero.json"
+          install -m 0444 "$RSI_CONTROLLER_ROOT/validation-zero.json" agent-workspace/run/validation-zero.json
+          printf '%s\n' "$validation_rc" > "$RSI_CONTROLLER_ROOT/validation-zero.exit-code"
+
+      - name: Open initial-review output slot
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-zero.outputs.status == 'READY')
+        run: |
+          set -euo pipefail
+          test ! -e agent-workspace/slots/initial-review
+          sudo install -d -m 0700 -o rsi-codex -g "$(id -gn)" agent-workspace/slots/initial-review
+          sudo install -m 0600 -o rsi-codex -g rsi-codex /dev/null agent-workspace/slots/initial-review/result.json
+
+      - name: Run initial independent review
+        id: initial-review-agent
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-zero.outputs.status == 'READY')
+        uses: ./trusted/skills/automation/actions/codex-chatgpt
+        with:
+          working-directory: ${{ github.workspace }}/agent-workspace
+          permission-profile: rsi-read-only
+          prompt-file: ${{ github.workspace }}/trusted/skills/automation/prompts/review.md
+          output-file: ${{ github.workspace }}/agent-workspace/slots/initial-review/result.json
+          output-schema-file: ${{ github.workspace }}/agent-workspace/.schemas/review.schema.json
+          model: ${{ steps.codex-backend.outputs.model }}
+          effort: ${{ steps.codex-backend.outputs.effort }}
+          codex-home: ${{ runner.temp }}/rsi-codex-homes/initial-review
+          codex-args: '[]'
+          safety-strategy: unprivileged-user
+          codex-user: rsi-codex
+          allow-users: ${{ steps.agent-context.outputs.author_login }}
+          allow-bot-users: ${{ format('{0}[bot]', steps.prepare-discussion-token.outputs.app-slug) }}
+
+      - name: Stop initial-review Agent processes
+        if: steps.recovery.outputs.restored != 'true' && (always() && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true'))) && steps.initial-review-agent.outcome != 'skipped')
+        env:
+          RSI_CODEX_USER: rsi-codex
+        run: |
+          set -euo pipefail
+          uid="$(id -u "$RSI_CODEX_USER")"
+          if pgrep -u "$uid" >/dev/null 2>&1; then sudo kill -TERM $(pgrep -u "$uid") || true; for unused in 1 2 3 4 5; do pgrep -u "$uid" >/dev/null 2>&1 || break; sleep 1; done; fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then sudo kill -KILL $(pgrep -u "$uid") || true; fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then echo 'Agent processes remained' >&2; exit 1; fi
+
+      - name: Parse initial independent review
+        id: initial-review
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.initial-review-agent.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          sudo env "RSI_SOURCE_REPOSITORY=$RSI_SOURCE_REPOSITORY" "PYTHONPATH=$GITHUB_WORKSPACE/trusted/skills" python3 \
+            -m automation.discussion_task.capture_agent_result \
+            --slot-directory "$GITHUB_WORKSPACE/agent-workspace/slots/initial-review" \
+            --destination "$RSI_CONTROLLER_ROOT/initial-review.json" \
+            --expected-agent-uid "$(id -u rsi-codex)" \
+            --runner-uid "$(id -u)" \
+            --runner-gid "$(id -g)"
+          install -m 0444 "$RSI_CONTROLLER_ROOT/initial-review.json" agent-workspace/run/initial-review.json
+          sudo rm -rf -- agent-workspace/slots/initial-review
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from automation.discussion_task.agent_results import ReviewPass, effective_review_decision, parse_review_result
+
+          protected = Path(os.environ["RSI_CONTROLLER_ROOT"]).joinpath("initial-review.json")
+          value = json.loads(protected.read_text())
+          result = parse_review_result(value, expected_pass=ReviewPass.INITIAL, expected_correction_count=0)
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"decision={effective_review_decision(result).value}\n")
+          PY
+
+      - name: Open correction-one output slot
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.initial-review.outputs.decision == 'CHANGES_REQUIRED')
+        run: |
+          set -euo pipefail
+          test ! -e agent-workspace/slots/generation-one
+          sudo install -d -m 0700 -o rsi-codex -g "$(id -gn)" agent-workspace/slots/generation-one
+          sudo install -m 0600 -o rsi-codex -g rsi-codex /dev/null agent-workspace/slots/generation-one/result.json
+
+      - name: Run correction round one
+        id: correction-one-agent
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.initial-review.outputs.decision == 'CHANGES_REQUIRED')
+        uses: ./trusted/skills/automation/actions/codex-chatgpt
+        with:
+          working-directory: ${{ github.workspace }}/agent-workspace
+          permission-profile: rsi-workspace
+          prompt-file: ${{ github.workspace }}/trusted/skills/automation/prompts/correct.md
+          output-file: ${{ github.workspace }}/agent-workspace/slots/generation-one/result.json
+          output-schema-file: ${{ github.workspace }}/agent-workspace/.schemas/generation.schema.json
+          model: ${{ steps.codex-backend.outputs.model }}
+          effort: ${{ steps.codex-backend.outputs.effort }}
+          codex-home: ${{ runner.temp }}/rsi-codex-homes/generation-one
+          codex-args: '[]'
+          safety-strategy: unprivileged-user
+          codex-user: rsi-codex
+          allow-users: ${{ steps.agent-context.outputs.author_login }}
+          allow-bot-users: ${{ format('{0}[bot]', steps.prepare-discussion-token.outputs.app-slug) }}
+
+      - name: Stop correction-one Agent processes
+        if: steps.recovery.outputs.restored != 'true' && (always() && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true'))) && steps.correction-one-agent.outcome != 'skipped')
+        env:
+          RSI_CODEX_USER: rsi-codex
+        run: |
+          set -euo pipefail
+          uid="$(id -u "$RSI_CODEX_USER")"
+          if pgrep -u "$uid" >/dev/null 2>&1; then sudo kill -TERM $(pgrep -u "$uid") || true; for unused in 1 2 3 4 5; do pgrep -u "$uid" >/dev/null 2>&1 || break; sleep 1; done; fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then sudo kill -KILL $(pgrep -u "$uid") || true; fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then echo 'Agent processes remained' >&2; exit 1; fi
+
+      - name: Parse correction round one
+        id: generation-one
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.correction-one-agent.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          sudo env "RSI_SOURCE_REPOSITORY=$RSI_SOURCE_REPOSITORY" "PYTHONPATH=$GITHUB_WORKSPACE/trusted/skills" python3 \
+            -m automation.discussion_task.capture_agent_result \
+            --slot-directory "$GITHUB_WORKSPACE/agent-workspace/slots/generation-one" \
+            --destination "$RSI_CONTROLLER_ROOT/generation-one.json" \
+            --expected-agent-uid "$(id -u rsi-codex)" \
+            --runner-uid "$(id -u)" \
+            --runner-gid "$(id -g)"
+          install -m 0400 "$RSI_CONTROLLER_ROOT/generation-one.json" "$RSI_CONTROLLER_ROOT/generation-one-raw.json"
+          sudo rm -rf -- agent-workspace/slots/generation-one
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from automation.discussion_task.agent_results import recover_generation_result
+
+          protected = Path(os.environ["RSI_CONTROLLER_ROOT"]).joinpath("generation-one.json")
+          normalized, result, contract_error = recover_generation_result(
+              protected.read_bytes(), expected_correction_count=1
+          )
+          if contract_error is not None:
+              protected.write_text(json.dumps(normalized, sort_keys=True, indent=2) + "\n")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"status={result.status.value}\nslug={result.slug}\n")
+          PY
+          install -m 0444 "$RSI_CONTROLLER_ROOT/generation-one.json" agent-workspace/run/generation-one.json
+
+      - name: Validate correction round one
+        id: validation-one
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-one.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_GENERATED_SLUG: ${{ steps.generation-one.outputs.slug }}
+        run: |
+          set -euo pipefail
+          validation_rc=0
+          python3 trusted/skills/automation/discussion_task/pipeline.py validate \
+            "agent-workspace/output/$RSI_GENERATED_SLUG" \
+            --proposal "$GITHUB_WORKSPACE/agent-workspace/run/proposal.md" \
+            --harness-root agent-workspace/public-evidence/RSI-Harness \
+            --json > "$RSI_CONTROLLER_ROOT/validation-one.json" || validation_rc=$?
+          test -s "$RSI_CONTROLLER_ROOT/validation-one.json"
+          install -m 0444 "$RSI_CONTROLLER_ROOT/validation-one.json" agent-workspace/run/validation-one.json
+          printf '%s\n' "$validation_rc" > "$RSI_CONTROLLER_ROOT/validation-one.exit-code"
+
+      - name: Open re-review output slot
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-one.outputs.status == 'READY')
+        run: |
+          set -euo pipefail
+          test ! -e agent-workspace/slots/rereview
+          sudo install -d -m 0700 -o rsi-codex -g "$(id -gn)" agent-workspace/slots/rereview
+          sudo install -m 0600 -o rsi-codex -g rsi-codex /dev/null agent-workspace/slots/rereview/result.json
+
+      - name: Run targeted independent re-review
+        id: rereview-agent
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-one.outputs.status == 'READY')
+        uses: ./trusted/skills/automation/actions/codex-chatgpt
+        with:
+          working-directory: ${{ github.workspace }}/agent-workspace
+          permission-profile: rsi-read-only
+          prompt-file: ${{ github.workspace }}/trusted/skills/automation/prompts/review.md
+          output-file: ${{ github.workspace }}/agent-workspace/slots/rereview/result.json
+          output-schema-file: ${{ github.workspace }}/agent-workspace/.schemas/review.schema.json
+          model: ${{ steps.codex-backend.outputs.model }}
+          effort: ${{ steps.codex-backend.outputs.effort }}
+          codex-home: ${{ runner.temp }}/rsi-codex-homes/rereview
+          codex-args: '[]'
+          safety-strategy: unprivileged-user
+          codex-user: rsi-codex
+          allow-users: ${{ steps.agent-context.outputs.author_login }}
+          allow-bot-users: ${{ format('{0}[bot]', steps.prepare-discussion-token.outputs.app-slug) }}
+
+      - name: Stop re-review Agent processes
+        if: steps.recovery.outputs.restored != 'true' && (always() && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true'))) && steps.rereview-agent.outcome != 'skipped')
+        env:
+          RSI_CODEX_USER: rsi-codex
+        run: |
+          set -euo pipefail
+          uid="$(id -u "$RSI_CODEX_USER")"
+          if pgrep -u "$uid" >/dev/null 2>&1; then sudo kill -TERM $(pgrep -u "$uid") || true; for unused in 1 2 3 4 5; do pgrep -u "$uid" >/dev/null 2>&1 || break; sleep 1; done; fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then sudo kill -KILL $(pgrep -u "$uid") || true; fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then echo 'Agent processes remained' >&2; exit 1; fi
+
+      - name: Parse targeted independent re-review
+        id: rereview
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.rereview-agent.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          sudo env "RSI_SOURCE_REPOSITORY=$RSI_SOURCE_REPOSITORY" "PYTHONPATH=$GITHUB_WORKSPACE/trusted/skills" python3 \
+            -m automation.discussion_task.capture_agent_result \
+            --slot-directory "$GITHUB_WORKSPACE/agent-workspace/slots/rereview" \
+            --destination "$RSI_CONTROLLER_ROOT/rereview.json" \
+            --expected-agent-uid "$(id -u rsi-codex)" \
+            --runner-uid "$(id -u)" \
+            --runner-gid "$(id -g)"
+          install -m 0444 "$RSI_CONTROLLER_ROOT/rereview.json" agent-workspace/run/rereview.json
+          sudo rm -rf -- agent-workspace/slots/rereview
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from automation.discussion_task.agent_results import ReviewPass, effective_review_decision, parse_review_result
+
+          protected = Path(os.environ["RSI_CONTROLLER_ROOT"]).joinpath("rereview.json")
+          value = json.loads(protected.read_text())
+          result = parse_review_result(value, expected_pass=ReviewPass.RE_REVIEW, expected_correction_count=1)
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"decision={effective_review_decision(result).value}\n")
+          PY
+
+      - name: Open correction-two output slot
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.rereview.outputs.decision == 'CHANGES_REQUIRED')
+        run: |
+          set -euo pipefail
+          test ! -e agent-workspace/slots/generation-two
+          sudo install -d -m 0700 -o rsi-codex -g "$(id -gn)" agent-workspace/slots/generation-two
+          sudo install -m 0600 -o rsi-codex -g rsi-codex /dev/null agent-workspace/slots/generation-two/result.json
+
+      - name: Run final correction round two
+        id: correction-two-agent
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.rereview.outputs.decision == 'CHANGES_REQUIRED')
+        uses: ./trusted/skills/automation/actions/codex-chatgpt
+        with:
+          working-directory: ${{ github.workspace }}/agent-workspace
+          permission-profile: rsi-workspace
+          prompt-file: ${{ github.workspace }}/trusted/skills/automation/prompts/correct.md
+          output-file: ${{ github.workspace }}/agent-workspace/slots/generation-two/result.json
+          output-schema-file: ${{ github.workspace }}/agent-workspace/.schemas/generation.schema.json
+          model: ${{ steps.codex-backend.outputs.model }}
+          effort: ${{ steps.codex-backend.outputs.effort }}
+          codex-home: ${{ runner.temp }}/rsi-codex-homes/generation-two
+          codex-args: '[]'
+          safety-strategy: unprivileged-user
+          codex-user: rsi-codex
+          allow-users: ${{ steps.agent-context.outputs.author_login }}
+          allow-bot-users: ${{ format('{0}[bot]', steps.prepare-discussion-token.outputs.app-slug) }}
+
+      - name: Stop correction-two Agent processes
+        if: steps.recovery.outputs.restored != 'true' && (always() && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true'))) && steps.correction-two-agent.outcome != 'skipped')
+        env:
+          RSI_CODEX_USER: rsi-codex
+        run: |
+          set -euo pipefail
+          uid="$(id -u "$RSI_CODEX_USER")"
+          if pgrep -u "$uid" >/dev/null 2>&1; then sudo kill -TERM $(pgrep -u "$uid") || true; for unused in 1 2 3 4 5; do pgrep -u "$uid" >/dev/null 2>&1 || break; sleep 1; done; fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then sudo kill -KILL $(pgrep -u "$uid") || true; fi
+          if pgrep -u "$uid" >/dev/null 2>&1; then echo 'Agent processes remained' >&2; exit 1; fi
+
+      - name: Parse final correction round two
+        id: generation-two
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.correction-two-agent.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          sudo env "RSI_SOURCE_REPOSITORY=$RSI_SOURCE_REPOSITORY" "PYTHONPATH=$GITHUB_WORKSPACE/trusted/skills" python3 \
+            -m automation.discussion_task.capture_agent_result \
+            --slot-directory "$GITHUB_WORKSPACE/agent-workspace/slots/generation-two" \
+            --destination "$RSI_CONTROLLER_ROOT/generation-two.json" \
+            --expected-agent-uid "$(id -u rsi-codex)" \
+            --runner-uid "$(id -u)" \
+            --runner-gid "$(id -g)"
+          install -m 0400 "$RSI_CONTROLLER_ROOT/generation-two.json" "$RSI_CONTROLLER_ROOT/generation-two-raw.json"
+          sudo rm -rf -- agent-workspace/slots/generation-two
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from automation.discussion_task.agent_results import recover_generation_result
+
+          protected = Path(os.environ["RSI_CONTROLLER_ROOT"]).joinpath("generation-two.json")
+          normalized, result, contract_error = recover_generation_result(
+              protected.read_bytes(), expected_correction_count=2
+          )
+          if contract_error is not None:
+              protected.write_text(json.dumps(normalized, sort_keys=True, indent=2) + "\n")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"status={result.status.value}\nslug={result.slug}\n")
+          PY
+          install -m 0444 "$RSI_CONTROLLER_ROOT/generation-two.json" agent-workspace/run/generation-two.json
+
+      - name: Validate final correction round two
+        id: validation-two
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-two.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_GENERATED_SLUG: ${{ steps.generation-two.outputs.slug }}
+        run: |
+          set -euo pipefail
+          validation_rc=0
+          python3 trusted/skills/automation/discussion_task/pipeline.py validate \
+            "agent-workspace/output/$RSI_GENERATED_SLUG" \
+            --proposal "$GITHUB_WORKSPACE/agent-workspace/run/proposal.md" \
+            --harness-root agent-workspace/public-evidence/RSI-Harness \
+            --json > "$RSI_CONTROLLER_ROOT/validation-two.json" || validation_rc=$?
+          test -s "$RSI_CONTROLLER_ROOT/validation-two.json"
+          install -m 0444 "$RSI_CONTROLLER_ROOT/validation-two.json" agent-workspace/run/validation-two.json
+          printf '%s\n' "$validation_rc" > "$RSI_CONTROLLER_ROOT/validation-two.exit-code"
+
+      - name: Snapshot canonical task output
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-agent.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          test ! -e "$RSI_CONTROLLER_ROOT/task-output"
+          sudo cp -a -- agent-workspace/output "$RSI_CONTROLLER_ROOT/task-output"
+          sudo chown -R "$(id -u):$(id -g)" "$RSI_CONTROLLER_ROOT/task-output"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          target = Path(os.environ["RSI_CONTROLLER_ROOT"]) / "task-output"
+          for path in target.rglob("*"):
+              if path.is_symlink():
+                  raise SystemExit("Agent output contains a symlink")
+          for path in target.rglob("*"):
+              path.chmod(path.stat().st_mode & 0o555)
+          target.chmod(0o500)
+          PY
+
+      - name: Select generation and review lifecycle
+        id: selection
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.generation-agent.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from automation.discussion_task.agent_results import (
+              GenerationStatus,
+              ReviewDecision,
+              ReviewPass,
+              effective_review_decision,
+              parse_generation_result,
+              parse_review_result,
+          )
+
+          run = Path(os.environ["RSI_CONTROLLER_ROOT"])
+          generation = run / "generation-zero.json"
+          initial_path = None
+          rereview_path = None
+          validation = run / "validation-zero.json"
+          validation_exit = run / "validation-zero.exit-code"
+          final_correction = False
+          # Historical reports may contain failures repaired by a later round.
+          # The selected final report is checked strictly during attestation.
+          result = parse_generation_result(json.loads(generation.read_text()), expected_correction_count=0, allow_incomplete_validation=True)
+          if result.status is GenerationStatus.READY:
+              initial_path = run / "initial-review.json"
+              first = parse_review_result(
+                  json.loads(initial_path.read_text()),
+                  expected_pass=ReviewPass.INITIAL,
+                  expected_correction_count=0,
+              )
+              if effective_review_decision(first) is ReviewDecision.CHANGES_REQUIRED:
+                  generation = run / "generation-one.json"
+                  result = parse_generation_result(json.loads(generation.read_text()), expected_correction_count=1, allow_incomplete_validation=True)
+                  validation = run / "validation-one.json"
+                  validation_exit = run / "validation-one.exit-code"
+                  if result.status is GenerationStatus.READY:
+                      rereview_path = run / "rereview.json"
+                      second = parse_review_result(
+                          json.loads(rereview_path.read_text()),
+                          expected_pass=ReviewPass.RE_REVIEW,
+                          expected_correction_count=1,
+                      )
+                      if effective_review_decision(second) is ReviewDecision.CHANGES_REQUIRED:
+                          generation = run / "generation-two.json"
+                          result = parse_generation_result(json.loads(generation.read_text()), expected_correction_count=2, allow_incomplete_validation=True)
+                          validation = run / "validation-two.json"
+                          validation_exit = run / "validation-two.exit-code"
+                          final_correction = True
+          selected = {
+              "generation": run / "selected-generation.json",
+              "initial_review": None if initial_path is None else run / "selected-initial-review.json",
+              "rereview": None if rereview_path is None else run / "selected-rereview.json",
+              "validation": run / "selected-validation-report.json",
+              "validation_exit": run / "selected-validation.exit-code",
+          }
+          selected["generation"].write_bytes(generation.read_bytes())
+          if initial_path is not None:
+              selected["initial_review"].write_bytes(initial_path.read_bytes())
+          if rereview_path is not None:
+              selected["rereview"].write_bytes(rereview_path.read_bytes())
+          selected["validation"].write_bytes(validation.read_bytes())
+          selected["validation_exit"].write_bytes(validation_exit.read_bytes())
+          selection = {
+              "generation": str(selected["generation"]),
+              "initial_review": None if selected["initial_review"] is None else str(selected["initial_review"]),
+              "rereview": None if selected["rereview"] is None else str(selected["rereview"]),
+              "validation": str(selected["validation"]),
+              "validation_exit": str(selected["validation_exit"]),
+              "final_correction": final_correction,
+              "generation_status": result.status.value,
+              "slug": result.slug,
+          }
+          Path(os.environ["RSI_CONTROLLER_ROOT"]).joinpath("selection.json").write_text(
+              json.dumps(selection, sort_keys=True, indent=2) + "\n"
+          )
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              for key in ("generation", "initial_review", "rereview", "validation", "validation_exit", "generation_status", "slug"):
+                  stream.write(f"{key}={selection[key] or ''}\n")
+              stream.write(f"final_correction={'true' if final_correction else 'false'}\n")
+          PY
+
+      - name: Build trusted validation attestation
+        id: attestation
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.selection.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_PUBLIC_COMMIT: ${{ steps.public-revision.outputs.public_commit }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          from automation.discussion_task.agent_results import (
+              GenerationStatus,
+              ReviewPass,
+              derive_final_status,
+              effective_review_decision,
+              parse_generation_result,
+              parse_review_result,
+          )
+          from automation.discussion_task.generated_tree import task_tree_hash, validate_generated_tree_hash
+          from automation.discussion_task.models import FinalStatus
+
+          controller = Path(os.environ["RSI_CONTROLLER_ROOT"])
+          selection = json.loads(controller.joinpath("selection.json").read_text())
+          generation_path = Path(selection["generation"])
+          generation = parse_generation_result(json.loads(generation_path.read_text()))
+          digest = lambda path: None if path is None else hashlib.sha256(Path(path).read_bytes()).hexdigest()
+          output_root = controller / "task-output"
+          task_path = output_root / generation.slug
+          if generation.status is GenerationStatus.BLOCKED:
+              final_status = FinalStatus.BLOCKED
+          else:
+              initial_path = selection["initial_review"]
+              if initial_path is None:
+                  raise SystemExit("ready generation is missing its initial review")
+              initial = parse_review_result(
+                  json.loads(Path(initial_path).read_text()),
+                  expected_pass=ReviewPass.INITIAL,
+                  expected_correction_count=0,
+              )
+              rereview = None
+              if selection["rereview"] is not None:
+                  rereview = parse_review_result(
+                      json.loads(Path(selection["rereview"]).read_text()),
+                      expected_pass=ReviewPass.RE_REVIEW,
+                      expected_correction_count=1,
+                  )
+              final_status = derive_final_status(
+                  effective_review_decision(initial),
+                  None if rereview is None else effective_review_decision(rereview),
+                  selection["final_correction"],
+              )
+          successful = final_status in {
+              FinalStatus.PASS,
+              FinalStatus.REVIEWED_WITH_FINAL_CORRECTIONS,
+          }
+          task_hash = None
+          if successful:
+              _, task_hash = validate_generated_tree_hash(
+                  output_root,
+                  generation.slug,
+              )
+          elif task_path.is_dir():
+              task_hash = task_tree_hash(task_path)
+          validation_path = Path(selection["validation"])
+          report = json.loads(validation_path.read_text())
+          validation_exit = int(Path(selection["validation_exit"]).read_text().strip())
+          if validation_exit not in {0, 1} or (report.get("ok") is True) != (validation_exit == 0):
+              raise SystemExit("validator exit code did not match its report")
+          errors = report.get("errors")
+          warnings = report.get("warnings")
+          compiler_status = report.get("compiler", {}).get("status")
+          if not isinstance(errors, int) or errors < 0 or not isinstance(warnings, int) or warnings < 0:
+              raise SystemExit("invalid validator counts")
+          if compiler_status not in {"passed", "failed", "not-requested"}:
+              raise SystemExit("invalid compiler status")
+          static_result = "PASS" if errors == 0 else "FAIL"
+          compiler_result = {"passed": "PASS", "failed": "FAIL", "not-requested": "NOT_RUN"}[compiler_status]
+          if successful and (static_result != "PASS" or compiler_result != "PASS"):
+              raise SystemExit("trusted static or compiler validation did not pass")
+          attestation = {
+              "schema": 1,
+              "public_commit": os.environ["RSI_PUBLIC_COMMIT"],
+              "task_tree_sha256": task_hash,
+              "generation_result_sha256": digest(selection["generation"]),
+              "initial_review_sha256": digest(selection["initial_review"]),
+              "rereview_sha256": digest(selection["rereview"]),
+              "final_correction_performed": selection["final_correction"],
+              "correction_count": generation.correction_count,
+              "validation_report_sha256": digest(selection["validation"]),
+              "validation_exit_code": validation_exit,
+              "static_validation": {
+                  "command": "private validate_task.py --json with pinned Public Harness root",
+                  "result": static_result,
+              },
+              "compiler_validation": {
+                  "command": "pinned Public RSI-Harness HarborTaskCompiler read-only compile",
+                  "result": compiler_result,
+              },
+          }
+          body = json.dumps(attestation, sort_keys=True, indent=2).encode() + b"\n"
+          target = controller / "validation-attestation.json"
+          target.write_bytes(body)
+          attestation_hash = hashlib.sha256(body).hexdigest()
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"attestation_sha256={attestation_hash}\n")
+              stream.write(f"task_tree_sha256={task_hash or ''}\n")
+          PY
+
+      - name: Apply generation result
+        id: apply
+        if: steps.recovery.outputs.restored != 'true' && (steps.event.outputs.dry_run != 'true' && (steps.prepare.outputs.mode == 'GENERATE' || (steps.assumptions.outputs.status == 'READY' && steps.assumptions.outputs.phase == 'CONFIRMED' && steps.assumptions.outputs.auto_bound == 'true')) && steps.attestation.outcome == 'success')
+        env:
+          EXPECTED_ATTESTATION_SHA256: ${{ steps.attestation.outputs.attestation_sha256 }}
+          EXPECTED_TASK_TREE_SHA256: ${{ steps.attestation.outputs.task_tree_sha256 }}
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_FINAL_CORRECTION: ${{ steps.selection.outputs.final_correction }}
+          RSI_GENERATION_RESULT_PATH: ${{ steps.selection.outputs.generation }}
+          RSI_INITIAL_REVIEW_PATH: ${{ steps.selection.outputs.initial_review }}
+          RSI_REREVIEW_PATH: ${{ steps.selection.outputs.rereview }}
+          RSI_VALIDATION_REPORT_PATH: ${{ steps.selection.outputs.validation }}
+        run: |
+          set -euo pipefail
+          args=(
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json"
+            --generation-result "$RSI_GENERATION_RESULT_PATH"
+            --validation-report "$RSI_VALIDATION_REPORT_PATH"
+            --validation-attestation "$RSI_CONTROLLER_ROOT/validation-attestation.json"
+            --expected-validation-attestation-sha256 "$EXPECTED_ATTESTATION_SHA256"
+            --output-root "$RSI_CONTROLLER_ROOT/task-output"
+            --generation-ledger-out "$GITHUB_WORKSPACE/trusted/state/agent/generation-result.json"
+            --review-ledger-out "$GITHUB_WORKSPACE/trusted/state/agent/reviews.json"
+          )
+          if test -n "$RSI_INITIAL_REVIEW_PATH"; then args+=(--initial-review "$RSI_INITIAL_REVIEW_PATH"); fi
+          if test -n "$RSI_REREVIEW_PATH"; then args+=(--rereview "$RSI_REREVIEW_PATH"); fi
+          if test "$RSI_FINAL_CORRECTION" = true; then args+=(--final-correction-performed); fi
+          mkdir -p trusted/state/agent
+          python3 -m automation.discussion_task apply-generation "${args[@]}" > "$RSI_CONTROLLER_ROOT/generation-apply.json"
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          root = Path(os.environ["RSI_CONTROLLER_ROOT"])
+          value = json.loads(root.joinpath("generation-apply.json").read_text())
+          if value.get("ok") is not True:
+              raise SystemExit("generation application failed")
+          expected_attestation = os.environ["EXPECTED_ATTESTATION_SHA256"]
+          expected_tree = os.environ["EXPECTED_TASK_TREE_SHA256"] or None
+          if value.get("validation_attestation_sha256") != expected_attestation:
+              raise SystemExit("attestation output changed")
+          if value.get("task_tree_sha256") != expected_tree:
+              raise SystemExit("task tree output changed")
+          if value.get("result") not in {"PASS", "REVIEWED_WITH_FINAL_CORRECTIONS", "BLOCKED"}:
+              raise SystemExit("invalid final result")
+          if re.fullmatch(r"[0-9a-f]{64}", expected_attestation) is None:
+              raise SystemExit("invalid attestation digest")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"result={value['result']}\n")
+              stream.write(f"changed={'true' if value['changed'] else 'false'}\n")
+              stream.write(f"validation_attestation_sha256={expected_attestation}\n")
+              stream.write(f"task_tree_sha256={expected_tree or ''}\n")
+          PY
+
+      - name: Bind live publication authority snapshot
+        id: publication-binding
+        if: steps.recovery.outputs.restored != 'true' && (steps.apply.outputs.result == 'PASS' || steps.apply.outputs.result == 'REVIEWED_WITH_FINAL_CORRECTIONS')
+        env:
+          EXPECTED_ATTESTATION_SHA256: ${{ steps.apply.outputs.validation_attestation_sha256 }}
+          EXPECTED_TASK_TREE_SHA256: ${{ steps.apply.outputs.task_tree_sha256 }}
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          viewer="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          print(json.loads(Path('agent-workspace/run/preparation.json').read_text())['viewer_login'])
+          PY
+          )"
+          python3 -m automation.discussion_task build-publication-binding \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --comments "$RSI_CONTROLLER_ROOT/comments.json" \
+            --viewer-login "$viewer" \
+            --validation-attestation-sha256 "$EXPECTED_ATTESTATION_SHA256" \
+            --task-tree-sha256 "$EXPECTED_TASK_TREE_SHA256" \
+            --output "$RSI_CONTROLLER_ROOT/publication-binding.json" \
+            > "$RSI_CONTROLLER_ROOT/publication-binding-result.json"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          value = json.loads(Path(os.environ['RSI_CONTROLLER_ROOT']).joinpath('publication-binding-result.json').read_text())
+          with Path(os.environ['GITHUB_OUTPUT']).open('a', encoding='utf-8') as stream:
+              stream.write(f"binding_sha256={value['binding_sha256']}\n")
+          PY
+
+      - name: Build complete generation BLOCKED reply artifact
+        id: blocked-artifact
+        if: steps.recovery.outputs.restored != 'true' && (steps.apply.outputs.result == 'BLOCKED')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_GENERATION_RESULT_PATH: ${{ steps.selection.outputs.generation }}
+          RSI_INITIAL_REVIEW_PATH: ${{ steps.selection.outputs.initial_review }}
+          RSI_REREVIEW_PATH: ${{ steps.selection.outputs.rereview }}
+          RSI_VALIDATION_REPORT_PATH: ${{ steps.selection.outputs.validation }}
+          RSI_FINAL_CORRECTION: ${{ steps.selection.outputs.final_correction }}
+        run: |
+          set -euo pipefail
+          args=(
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json"
+            --generation-result "$RSI_GENERATION_RESULT_PATH"
+            --validation-report "$RSI_VALIDATION_REPORT_PATH"
+            --output "$RSI_CONTROLLER_ROOT/blocked-reply.json"
+          )
+          if test -n "$RSI_INITIAL_REVIEW_PATH"; then args+=(--initial-review "$RSI_INITIAL_REVIEW_PATH"); fi
+          if test -n "$RSI_REREVIEW_PATH"; then args+=(--rereview "$RSI_REREVIEW_PATH"); fi
+          if test "$RSI_FINAL_CORRECTION" = true; then args+=(--final-correction-performed); fi
+          python3 -m automation.discussion_task build-blocked-reply "${args[@]}" \
+            > "$RSI_CONTROLLER_ROOT/blocked-reply-result.json"
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          controller = Path(os.environ["RSI_CONTROLLER_ROOT"])
+          value = json.loads(controller.joinpath("blocked-reply-result.json").read_text())
+          digest = value.get("reply_artifact_sha256")
+          kind = value.get("kind")
+          if kind not in {"blocked", "internal-blocked"} or re.fullmatch(r"[0-9a-f]{64}", digest or "") is None:
+              raise SystemExit("invalid BLOCKED reply result")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"reply_artifact_sha256={digest}\n")
+              stream.write(f"kind={kind}\n")
+          PY
+
+      - name: Stage full private run and proposed State
+        id: stage-state
+        if: steps.recovery.outputs.restored != 'true' && (steps.prepare.outputs.state_changed == 'true' || steps.assumptions.outcome == 'success' || steps.apply.outcome == 'success')
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import shutil
+          from pathlib import Path
+          from automation.discussion_task.state_git import make_tree_owner_writable
+
+          controller = Path(os.environ["RSI_CONTROLLER_ROOT"])
+          state = Path("trusted/state")
+          private = state / "agent" / "private-run"
+          private.mkdir(parents=True, exist_ok=True)
+          for source in sorted(controller.iterdir()):
+              if source.is_symlink():
+                  raise SystemExit("controller evidence contains a symlink")
+              if source.is_file():
+                  shutil.copy2(source, private / source.name)
+          if (controller / "task-output").exists():
+              destination = state / "agent" / "output"
+              shutil.rmtree(destination, ignore_errors=True)
+              shutil.copytree(controller / "task-output", destination, symlinks=False)
+              make_tree_owner_writable(destination)
+          for source_name, target_name in (
+              ("assumption-reply.json", "public-reply.json"),
+              ("blocked-reply.json", "blocked-reply.json"),
+          ):
+              source = controller / source_name
+              if source.is_file():
+                  shutil.copy2(source, state / "agent" / target_name)
+          protected = state / "controller"
+          protected.mkdir(parents=True, exist_ok=True)
+          comments = controller / "comments.json"
+          attestation = controller / "validation-attestation.json"
+          if comments.is_file():
+              shutil.copy2(comments, protected / "comments.json")
+          if attestation.is_file():
+              shutil.copy2(attestation, protected / "validation-attestation.json")
+          for source in sorted(controller.iterdir()):
+              if source.is_file():
+                  shutil.copy2(source, protected / source.name)
+          proposed = controller / "proposed-state"
+          if proposed.exists():
+              shutil.rmtree(proposed)
+          shutil.copytree(state, proposed, ignore=shutil.ignore_patterns(".git"), symlinks=False)
+          for path in proposed.rglob("*"):
+              if path.is_symlink():
+                  raise SystemExit("proposed State contains a symlink")
+          PY
+
+      - name: Select completed worker outputs
+        id: completed
+        if: always() && steps.prepare.outcome == 'success'
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_RESTORED: ${{ steps.recovery.outputs.restored }}
+          RSI_OUTPUT_PREPARE: ${{ toJSON(steps.prepare.outputs) }}
+          RSI_OUTPUT_ASSUMPTIONS: ${{ toJSON(steps.assumptions.outputs) }}
+          RSI_OUTPUT_APPLY: ${{ toJSON(steps.apply.outputs) }}
+          RSI_OUTPUT_SELECTION: ${{ toJSON(steps.selection.outputs) }}
+          RSI_OUTPUT_BLOCKED_ARTIFACT: ${{ toJSON(steps.blocked-artifact.outputs) }}
+          RSI_OUTPUT_PUBLICATION_BINDING: ${{ toJSON(steps.publication-binding.outputs) }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task.recovery_checkpoint outputs
+
+      - name: Save completed work before GitHub State write
+        id: checkpoint-save
+        if: steps.event.outputs.dry_run != 'true' && steps.stage-state.outcome == 'success' && steps.completed.outcome == 'success'
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_EXPECTED_STATE_HEAD: ${{ steps.state-select.outputs.expected_head }}
+        run: |
+          set -euo pipefail
+          sudo env "RSI_SOURCE_REPOSITORY=$RSI_SOURCE_REPOSITORY" "PYTHONPATH=$GITHUB_WORKSPACE/trusted/skills" \
+            "GITHUB_WORKSPACE=$GITHUB_WORKSPACE" "GITHUB_REPOSITORY=$GITHUB_REPOSITORY" \
+            "GITHUB_RUN_ID=$GITHUB_RUN_ID" "GITHUB_RUN_ATTEMPT=$GITHUB_RUN_ATTEMPT" "GITHUB_SHA=$GITHUB_SHA" \
+            "RSI_CONTROLLER_ROOT=$RSI_CONTROLLER_ROOT" "RSI_RECOVERY_ROOT=$RSI_RECOVERY_ROOT" \
+            "RSI_EXPECTED_STATE_HEAD=$RSI_EXPECTED_STATE_HEAD" \
+            python3 -m automation.discussion_task.recovery_checkpoint save
+
+      - name: Create State write token
+        id: state-write-token
+        if: steps.recovery.outputs.already_applied != 'true' && steps.event.outputs.dry_run != 'true' && (steps.completed.outputs.prepare_state_changed == 'true' || steps.completed.outputs.assumptions_changed == 'true' || steps.completed.outputs.apply_changed == 'true')
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_GITHUB_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: RSI-Task-State
+          permission-contents: write
+          # Manual DELETE immediately after the reconciled push narrows lifetime.
+          skip-token-revoke: true # zizmor: ignore[github-app] manually revoked after push
+
+      - name: Reconcile and push private State
+        id: state-push
+        if: steps.event.outputs.dry_run != 'true' && steps.state-write-token.outcome == 'success'
+        env:
+          DISCUSSION_NUMBER: ${{ steps.event.outputs.discussion_number }}
+          EXPECTED_STATE_HEAD: ${{ steps.state-select.outputs.expected_head }}
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_AUTHOR_NAME: rsi-task-worker[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: rsi-task-worker[bot]
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_STATE_WRITE_TOKEN: ${{ steps.state-write-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          askpass="$(mktemp)"
+          trap 'rm -f "$askpass"; unset RSI_STATE_GIT_PASSWORD GIT_ASKPASS GIT_TERMINAL_PROMPT' EXIT
+          printf '%s\n' '#!/bin/sh' 'case "$1" in *Username*) printf "%s\n" "x-access-token";; *) printf "%s\n" "$RSI_STATE_GIT_PASSWORD";; esac' > "$askpass"
+          chmod 700 "$askpass"
+          export RSI_STATE_GIT_PASSWORD="$RSI_STATE_WRITE_TOKEN"
+          export GIT_ASKPASS="$askpass"
+          export GIT_TERMINAL_PROMPT=0
+          python3 - <<'PY'
+          import os
+          import shutil
+          from pathlib import Path
+          from automation.discussion_task.state_git import StateRepository
+
+          root = Path("trusted/state")
+          repository = StateRepository(root, os.environ["RSI_STATE_WRITE_TOKEN"])
+          observed = repository.checkout_or_create(int(os.environ["DISCUSSION_NUMBER"]))
+          if observed != os.environ["EXPECTED_STATE_HEAD"]:
+              raise SystemExit("State changed after preparation")
+          proposed = Path(os.environ["RSI_CONTROLLER_ROOT"]) / "proposed-state"
+          for path in list(root.iterdir()):
+              if path.name != ".git":
+                  if path.is_dir():
+                      shutil.rmtree(path)
+                  else:
+                      path.unlink()
+          for path in sorted(proposed.rglob("*")):
+              relative = path.relative_to(proposed)
+              target = root / relative
+              if path.is_dir():
+                  target.mkdir(parents=True, exist_ok=True)
+              elif path.is_file():
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(path, target)
+              else:
+                  raise SystemExit("invalid proposed State entry")
+
+          def fail_closed(remote, local):
+              del remote, local
+              raise RuntimeError("concurrent State change")
+
+          repository.commit_and_push(
+              os.environ["EXPECTED_STATE_HEAD"],
+              reconcile=fail_closed,
+          )
+          PY
+
+      - name: Revoke State write token
+        if: always() && steps.state-write-token.outcome == 'success'
+        env:
+          RSI_STATE_WRITE_TOKEN: ${{ steps.state-write-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task.github_operations revoke-token --token-env RSI_STATE_WRITE_TOKEN
+          unset RSI_STATE_WRITE_TOKEN
+
+      - name: Create reply Discussion App token
+        id: reply-discussion-token
+        if: always() && steps.event.outcome == 'success' && steps.event.outputs.dry_run != 'true' && steps.prepare.outcome == 'success'
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: ${{ env.RSI_SOURCE_NAME }}
+          permission-discussions: write
+          permission-members: read
+
+      - name: Retry accepted assumptions reply after generation
+        if: steps.event.outputs.dry_run != 'true' && (steps.completed.outputs.apply_result == 'PASS' || steps.completed.outputs.apply_result == 'REVIEWED_WITH_FINAL_CORRECTIONS') && steps.reply-discussion-token.outcome == 'success' && ((steps.state-push.outcome == 'success' || steps.recovery.outputs.already_applied == 'true') || steps.completed.outputs.apply_changed == 'false')
+        continue-on-error: true
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.reply-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.reply-discussion-token.outputs.app-slug }}
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task post-reply \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --comments "$RSI_CONTROLLER_ROOT/comments.json" \
+            --kind accepted
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Post authoritative stale Proposal reply
+        if: steps.event.outputs.dry_run != 'true' && steps.completed.outputs.assumptions_phase == 'STALE_PROPOSAL' && ((steps.state-push.outcome == 'success' || steps.recovery.outputs.already_applied == 'true') || steps.completed.outputs.assumptions_changed == 'false')
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.reply-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.reply-discussion-token.outputs.app-slug }}
+          EXPECTED_REPLY_ARTIFACT_SHA256: ${{ steps.completed.outputs.assumptions_reply_artifact_sha256 }}
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task post-reply \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --comments "$RSI_CONTROLLER_ROOT/comments.json" \
+            --kind stale-proposal \
+            --reply-artifact "$RSI_CONTROLLER_ROOT/assumption-reply.json" \
+            --expected-reply-artifact-sha256 "$EXPECTED_REPLY_ARTIFACT_SHA256"
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Post authoritative BLOCKED reply
+        if: steps.event.outputs.dry_run != 'true' && ((steps.completed.outputs.assumptions_status == 'BLOCKED' && steps.completed.outputs.assumptions_phase != 'STALE_PROPOSAL') || steps.completed.outputs.apply_result == 'BLOCKED') && ((steps.state-push.outcome == 'success' || steps.recovery.outputs.already_applied == 'true') || steps.completed.outputs.assumptions_changed == 'false' || steps.completed.outputs.apply_changed == 'false')
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.reply-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.reply-discussion-token.outputs.app-slug }}
+          ASSUMPTION_REPLY_SHA256: ${{ steps.completed.outputs.assumptions_reply_artifact_sha256 }}
+          ASSUMPTION_REPLY_KIND: ${{ steps.completed.outputs.assumptions_reply_kind }}
+          GENERATION_REPLY_SHA256: ${{ steps.completed.outputs.blocked_artifact_reply_artifact_sha256 }}
+          GENERATION_REPLY_KIND: ${{ steps.completed.outputs.blocked_artifact_kind }}
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          if test -n "$GENERATION_REPLY_SHA256"; then
+            artifact="$RSI_CONTROLLER_ROOT/blocked-reply.json"
+            digest="$GENERATION_REPLY_SHA256"
+            kind="$GENERATION_REPLY_KIND"
+          else
+            artifact="$RSI_CONTROLLER_ROOT/assumption-reply.json"
+            digest="$ASSUMPTION_REPLY_SHA256"
+            kind="$ASSUMPTION_REPLY_KIND"
+            case "$kind" in
+              blocked) ;;
+              *) echo 'invalid assumption reply kind' >&2; exit 1 ;;
+            esac
+          fi
+          test -n "$digest"
+          python3 -m automation.discussion_task post-reply \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --comments "$RSI_CONTROLLER_ROOT/comments.json" \
+            --kind "$kind" \
+            --reply-artifact "$artifact" \
+            --expected-reply-artifact-sha256 "$digest"
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Post authoritative status reply
+        if: steps.event.outputs.dry_run != 'true' && steps.completed.outputs.prepare_mode == 'STATUS'
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.reply-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.reply-discussion-token.outputs.app-slug }}
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task post-reply \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --comments "$RSI_CONTROLLER_ROOT/comments.json" \
+            --kind status
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Export protected worker outputs
+        id: final
+        if: always() && steps.event.outcome == 'success'
+        env:
+          RSI_BRANCH: ${{ steps.state-select.outputs.branch }}
+          RSI_DRY_RUN: ${{ steps.event.outputs.dry_run }}
+          RSI_MODE: ${{ steps.completed.outputs.prepare_mode }}
+          RSI_ASSUMPTION_STATUS: ${{ steps.completed.outputs.assumptions_status }}
+          RSI_ASSUMPTION_PHASE: ${{ steps.completed.outputs.assumptions_phase }}
+          RSI_GENERATION_RESULT: ${{ steps.completed.outputs.apply_result }}
+          RSI_SLUG: ${{ steps.completed.outputs.selection_slug }}
+          RSI_ATTESTATION_SHA256: ${{ steps.completed.outputs.apply_validation_attestation_sha256 }}
+          RSI_TASK_TREE_SHA256: ${{ steps.completed.outputs.apply_task_tree_sha256 }}
+          RSI_PUBLIC_COMMIT: ${{ steps.public-revision.outputs.public_commit }}
+          RSI_PUBLICATION_BINDING_SHA256: ${{ steps.completed.outputs.publication_binding_binding_sha256 }}
+        run: |
+          set -euo pipefail
+          if test "$RSI_DRY_RUN" = true; then
+            status=DRY_RUN
+          elif test -n "$RSI_GENERATION_RESULT"; then
+            status="$RSI_GENERATION_RESULT"
+          elif test "$RSI_ASSUMPTION_PHASE" = STALE_PROPOSAL; then
+            status=STALE_PROPOSAL
+          elif test "$RSI_ASSUMPTION_STATUS" = READY; then
+            status=ASSUMPTIONS_READY
+          elif test "$RSI_ASSUMPTION_STATUS" = BLOCKED; then
+            status=BLOCKED
+          elif test "$RSI_MODE" = STATUS; then
+            status=STATUS
+          else
+            status=NOOP
+          fi
+          {
+            printf 'branch=%s\n' "$RSI_BRANCH"
+            printf 'status=%s\n' "$status"
+            printf 'slug=%s\n' "$RSI_SLUG"
+            printf 'validation_attestation_sha256=%s\n' "$RSI_ATTESTATION_SHA256"
+            printf 'task_tree_sha256=%s\n' "$RSI_TASK_TREE_SHA256"
+            printf 'public_commit=%s\n' "$RSI_PUBLIC_COMMIT"
+            printf 'publication_binding_sha256=%s\n' "$RSI_PUBLICATION_BINDING_SHA256"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create failure reply Discussion App token
+        id: failure-discussion-token
+        if: failure() && github.event_name == 'repository_dispatch'
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: ${{ env.RSI_SOURCE_NAME }}
+          permission-discussions: write
+          permission-members: read
+
+      - name: Update task progress after agent
+        if: always() && steps.event.outputs.dry_run != 'true' && (steps.reply-discussion-token.outcome == 'success' || steps.failure-discussion-token.outcome == 'success')
+        continue-on-error: true
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.failure-discussion-token.outputs.token || steps.reply-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.failure-discussion-token.outputs.app-slug || steps.reply-discussion-token.outputs.app-slug }}
+          EXPECTED_PREPARATION_SHA256: ${{ steps.completed.outputs.prepare_preparation_sha256 }}
+          RSI_JOB_STATUS: ${{ job.status }}
+          RSI_GENERATION_RESULT: ${{ steps.completed.outputs.apply_result }}
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_ASSUMPTIONS_OUTCOME: ${{ steps.assumptions.outcome }}
+          RSI_GENERATION_ZERO_OUTCOME: ${{ steps.generation-zero.outcome }}
+          RSI_INITIAL_REVIEW_OUTCOME: ${{ steps.initial-review.outcome }}
+          RSI_GENERATION_ONE_OUTCOME: ${{ steps.generation-one.outcome }}
+          RSI_REREVIEW_OUTCOME: ${{ steps.rereview.outcome }}
+          RSI_GENERATION_TWO_OUTCOME: ${{ steps.generation-two.outcome }}
+          RSI_PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
+          RSI_FAILURE_DISPATCH_JSON: ${{ toJSON(github.event.client_payload) }}
+        run: |
+          set -euo pipefail
+          phase=
+          feedback_args=()
+          if test "$RSI_JOB_STATUS" != success; then
+            phase=failed
+            # Only the failed consumer's frozen Agent report is diagnostic;
+            # unrelated successful reports and workflow logs are not feedback.
+            for candidate in \
+              "$RSI_ASSUMPTIONS_OUTCOME:assumptions-result.json" \
+              "$RSI_GENERATION_ZERO_OUTCOME:generation-zero.json" \
+              "$RSI_INITIAL_REVIEW_OUTCOME:initial-review.json" \
+              "$RSI_GENERATION_ONE_OUTCOME:generation-one.json" \
+              "$RSI_REREVIEW_OUTCOME:rereview.json" \
+              "$RSI_GENERATION_TWO_OUTCOME:generation-two.json"; do
+              if test "${candidate%%:*}" = failure; then
+                feedback_args=(--agent-result "$RSI_CONTROLLER_ROOT/${candidate#*:}")
+                failed_step="${candidate#*:}"
+                break
+              fi
+            done
+            failed_step="${failed_step:-Workflow setup or execution}"
+            if test "$RSI_PREPARE_OUTCOME" = failure; then failed_step='Authoritative controller prepare'; fi
+            python3 -m automation.discussion_task post-failure \
+              --workflow-error "$RSI_CONTROLLER_ROOT/workflow-error.json" \
+              --failed-step "$failed_step" ${feedback_args[@]+"${feedback_args[@]}"}
+            exit 0
+          elif test "$RSI_GENERATION_RESULT" = PASS || test "$RSI_GENERATION_RESULT" = REVIEWED_WITH_FINAL_CORRECTIONS; then
+            phase=publication
+          fi
+          test -n "$phase" || exit 0
+          python3 -m automation.discussion_task post-reply \
+            --preparation "$GITHUB_WORKSPACE/agent-workspace/run/preparation.json" \
+            --expected-preparation-sha256 "$EXPECTED_PREPARATION_SHA256" \
+            --kind progress \
+            --progress "$phase" ${feedback_args[@]+"${feedback_args[@]}"}
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Archive successful local dry run
+        if: runner.environment == 'self-hosted' && steps.event.outputs.dry_run == 'true' && steps.stage-state.outcome == 'success'
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+        run: |
+          set -euo pipefail
+          owner_uid="$(stat -c %u /rsi-run-output)"
+          owner_gid="$(stat -c %g /rsi-run-output)"
+          sudo python3 trusted/skills/automation/runner/archive_dry_run.py \
+            --source "$RSI_CONTROLLER_ROOT/proposed-state" \
+            --archive-root /rsi-run-output \
+            --run-id "$GITHUB_RUN_ID" \
+            --attempt "$GITHUB_RUN_ATTEMPT" \
+            --owner-uid "$owner_uid" \
+            --owner-gid "$owner_gid"
+
+  publisher:
+    needs: [agent]
+    if: needs.agent.result == 'success' && needs.agent.outputs.status != 'DRY_RUN'
+    runs-on: ${{ fromJSON((vars.RSI_X_CONTROL_RUNNER_ENABLED == 'true') && format('["self-hosted","Linux","X64","rsi-x-control","rsi-control-run-{0}-{1}-publisher"]', github.run_id, github.run_attempt) || '"ubuntu-24.04"') }}
+    permissions:
+      contents: read
+    env:
+      PYTHONPATH: ${{ github.workspace }}/trusted/skills
+      RSI_SOURCE_REPOSITORY: ${{ needs.agent.outputs.source_repository }}
+      RSI_SOURCE_NAME: ${{ needs.agent.outputs.source_name }}
+      RSI_STATE_PREFIX: ${{ needs.agent.outputs.state_prefix }}
+    steps:
+      - name: Checkout private Skills
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          path: trusted/skills
+
+      - name: Ensure trusted validation dependencies
+        run: |
+          set -euo pipefail
+          # Each job has a fresh environment, including publication reruns.
+          if ! python3 -c 'import yaml' >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y python3-yaml
+          fi
+          python3 -c 'import yaml'
+
+      - name: Validate immutable Public commit
+        env:
+          RSI_AGENT_PUBLIC_COMMIT: ${{ needs.agent.outputs.public_commit }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+
+          agent = os.environ["RSI_AGENT_PUBLIC_COMMIT"]
+          if re.fullmatch(r"[0-9a-f]{40}", agent) is None:
+              raise SystemExit("agent Public revision must be an exact lowercase commit")
+          PY
+
+      - name: Create Public read token
+        id: public-read-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: OpenRSI-Index
+          permission-contents: read
+          # The publisher explicitly DELETEs this token before private validation.
+          skip-token-revoke: true # zizmor: ignore[github-app] manually revoked before validation
+
+      - name: Checkout immutable Public Harness evidence
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: OpenRSI-Foundation/OpenRSI-Index
+          ref: ${{ needs.agent.outputs.public_commit }}
+          token: ${{ steps.public-read-token.outputs.token }}
+          persist-credentials: false
+          path: trusted/public
+
+      - name: Verify resolved Public commit
+        id: public-revision
+        env:
+          RSI_PUBLIC_COMMIT: ${{ needs.agent.outputs.public_commit }}
+        run: |
+          set -euo pipefail
+          resolved="$(git -C trusted/public rev-parse HEAD)"
+          test "$resolved" = "$RSI_PUBLIC_COMMIT"
+          printf 'public_commit=%s\n' "$resolved" >> "$GITHUB_OUTPUT"
+
+      - name: Revoke Public read token
+        if: always() && steps.public-read-token.outcome == 'success'
+        env:
+          RSI_PUBLIC_READ_TOKEN: ${{ steps.public-read-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task.github_operations revoke-token --token-env RSI_PUBLIC_READ_TOKEN
+          unset RSI_PUBLIC_READ_TOKEN
+
+      - name: Stage immutable Public Harness source for publication
+        env:
+          RSI_PUBLIC_COMMIT: ${{ steps.public-revision.outputs.public_commit }}
+        run: |
+          set -euo pipefail
+          test ! -e trusted/public-source
+          mkdir trusted/public-source
+          git -C trusted/public archive "$RSI_PUBLIC_COMMIT" RSI-Harness \
+            | tar -x -C trusted/public-source
+          test -f trusted/public-source/RSI-Harness/pyproject.toml
+          test -f trusted/public-source/RSI-Harness/uv.lock
+          test -f trusted/public-source/RSI-Harness/logs/runs/.gitkeep
+          chmod -R a-w trusted/public-source
+
+      - name: Install uv from GitHub for pinned RSI-Harness
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+        with:
+          version: "0.6.5"
+          enable-cache: false
+
+      - name: Prepare pinned RSI-Harness compiler environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ github.workspace }}/trusted/public/RSI-Harness/.venv
+          UV_LINK_MODE: copy
+        run: |
+          set -euo pipefail
+          uv sync --frozen --no-dev --python 3.12 \
+            --project trusted/public/RSI-Harness
+
+      - name: Create State read token
+        id: state-read-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_GITHUB_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: RSI-Task-State
+          permission-contents: read
+          # The publisher explicitly DELETEs this token before validation.
+          skip-token-revoke: true # zizmor: ignore[github-app] manually revoked before validation
+
+      - name: Checkout private State main
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: OpenRSI-Foundation/RSI-Task-State
+          ref: main
+          token: ${{ steps.state-read-token.outputs.token }}
+          persist-credentials: false
+          path: trusted/state
+
+      - name: Select exact State branch with ephemeral authentication
+        id: state-select
+        env:
+          RSI_EXPECTED_BRANCH: ${{ needs.agent.outputs.branch }}
+          RSI_STATE_READ_TOKEN: ${{ steps.state-read-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          case "$RSI_EXPECTED_BRANCH" in "$RSI_STATE_PREFIX"/[1-9]*[0-9]|"$RSI_STATE_PREFIX"/[1-9]) ;; *) echo 'invalid protected State branch' >&2; exit 1;; esac
+          DISCUSSION_NUMBER="${RSI_EXPECTED_BRANCH#"$RSI_STATE_PREFIX"/}"
+          test "$RSI_STATE_PREFIX/$DISCUSSION_NUMBER" = "$RSI_EXPECTED_BRANCH"
+          cd trusted/state
+          test "$(git remote get-url origin)" = "https://github.com/OpenRSI-Foundation/RSI-Task-State"
+          test -z "$(git config --local --get-all http.https://github.com/.extraheader || true)"
+          askpass="$(mktemp)"
+          trap 'rm -f "$askpass"; unset RSI_STATE_GIT_PASSWORD GIT_ASKPASS GIT_TERMINAL_PROMPT' EXIT
+          printf '%s\n' '#!/bin/sh' 'case "$1" in *Username*) printf "%s\n" "x-access-token";; *) printf "%s\n" "$RSI_STATE_GIT_PASSWORD";; esac' > "$askpass"
+          chmod 700 "$askpass"
+          export RSI_STATE_GIT_PASSWORD="$RSI_STATE_READ_TOKEN"
+          export GIT_ASKPASS="$askpass"
+          export GIT_TERMINAL_PROMPT=0
+          branch="$RSI_STATE_PREFIX/$DISCUSSION_NUMBER"
+          if python3 -m automation.discussion_task.git_retry ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+            python3 -m automation.discussion_task.git_retry fetch --no-tags origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+            git checkout -B "$branch" "refs/remotes/origin/$branch"
+            printf 'branch_existed=true\n' >> "$GITHUB_OUTPUT"
+          else
+            ls_remote_status=$?
+            test "$ls_remote_status" -eq 2
+            printf 'branch_existed=false\n' >> "$GITHUB_OUTPUT"
+          fi
+          printf 'expected_head=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          printf 'discussion_number=%s\n' "$DISCUSSION_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Revoke State read token
+        if: always() && steps.state-read-token.outcome == 'success'
+        env:
+          RSI_STATE_READ_TOKEN: ${{ steps.state-read-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task.github_operations revoke-token --token-env RSI_STATE_READ_TOKEN
+          unset RSI_STATE_READ_TOKEN
+
+      - name: Inspect durable publication State
+        id: publication
+        env:
+          RSI_AGENT_BINDING_SHA256: ${{ needs.agent.outputs.publication_binding_sha256 }}
+          RSI_BRANCH_EXISTED: ${{ steps.state-select.outputs.branch_existed }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+          RSI_PUBLIC_COMMIT: ${{ steps.public-revision.outputs.public_commit }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RSI_PUBLISH_ROOT"
+          if test "$RSI_BRANCH_EXISTED" != true; then
+            printf '%s\n' 'action=NONE' 'reservation_present=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          binding="$GITHUB_WORKSPACE/trusted/state/controller/publication-binding.json"
+          if test ! -f trusted/state/state.json || test ! -f trusted/state/agent/generation-result.json || test ! -f "$binding"; then
+            printf '%s\n' 'action=NONE' 'reservation_present=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          binding_sha="$(sha256sum "$binding" | cut -d ' ' -f 1)"
+          if test -n "$RSI_AGENT_BINDING_SHA256"; then
+            test "$binding_sha" = "$RSI_AGENT_BINDING_SHA256"
+          fi
+          python3 -m automation.discussion_task inspect-publication \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --generation-result "$GITHUB_WORKSPACE/trusted/state/agent/generation-result.json" \
+            --validation-attestation "$GITHUB_WORKSPACE/trusted/state/controller/validation-attestation.json" \
+            --binding "$binding" \
+            --expected-binding-sha256 "$binding_sha" \
+            --expected-public-commit "$RSI_PUBLIC_COMMIT" \
+            --reservation-out "$RSI_PUBLISH_ROOT/reservation.json" \
+            > "$RSI_PUBLISH_ROOT/inspection.json"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          value = json.loads(Path(os.environ['RSI_PUBLISH_ROOT']).joinpath('inspection.json').read_text())
+          if value['action'] not in {'NONE', 'RESUME', 'REPLY'}:
+              raise SystemExit('invalid publication action')
+          with Path(os.environ['GITHUB_OUTPUT']).open('a', encoding='utf-8') as stream:
+              for key in ('action', 'repository_name', 'slug', 'task_tree_sha256', 'validation_attestation_sha256', 'public_commit', 'binding_sha256', 'reservation_sha256'):
+                  stream.write(f"{key}={value[key]}\n")
+              stream.write(f"reservation_present={'true' if value['reservation_present'] else 'false'}\n")
+          PY
+
+      - name: Revalidate publication inputs
+        id: revalidate
+        if: steps.publication.outputs.action == 'RESUME'
+        env:
+          EXPECTED_ATTESTATION_SHA256: ${{ steps.publication.outputs.validation_attestation_sha256 }}
+          EXPECTED_PUBLIC_COMMIT: ${{ steps.publication.outputs.public_commit }}
+          EXPECTED_SLUG: ${{ steps.publication.outputs.slug }}
+          EXPECTED_TASK_TREE_SHA256: ${{ steps.publication.outputs.task_tree_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          from pathlib import Path
+          from automation.discussion_task.agent_results import parse_durable_generation_result
+          from automation.discussion_task.generated_tree import validate_generated_tree_hash
+          from automation.discussion_task.models import TaskState
+
+          expected_slug = os.environ["EXPECTED_SLUG"]
+          expected_tree = os.environ["EXPECTED_TASK_TREE_SHA256"]
+          expected_attestation = os.environ["EXPECTED_ATTESTATION_SHA256"]
+          expected_public = os.environ["EXPECTED_PUBLIC_COMMIT"]
+          if any(
+              re.fullmatch(r"[0-9a-f]{64}", value) is None
+              for value in (expected_tree, expected_attestation)
+          ):
+              raise SystemExit("invalid protected digest")
+          state = TaskState.from_dict(json.loads(Path("trusted/state/state.json").read_text()))
+          generation_path = Path("trusted/state/agent/generation-result.json")
+          generation = parse_durable_generation_result(
+              json.loads(generation_path.read_text()),
+              state=state,
+          )
+          if generation.slug != expected_slug or generation.status.value != "READY":
+              raise SystemExit("protected generation identity changed")
+          attestation = Path("trusted/state/controller/validation-attestation.json")
+          attestation_body = attestation.read_bytes()
+          if hashlib.sha256(attestation_body).hexdigest() != expected_attestation:
+              raise SystemExit("protected attestation changed")
+          attestation_value = json.loads(attestation_body)
+          _, current_tree = validate_generated_tree_hash(
+              "trusted/state/agent/output",
+              expected_slug,
+          )
+          if current_tree != expected_tree:
+              raise SystemExit("protected task tree changed")
+          if attestation_value.get("public_commit") != expected_public or state.public.commit != expected_public:
+              raise SystemExit("protected Public commit changed")
+          review = json.loads(Path("trusted/state/agent/reviews.json").read_text())
+          if review.get("initial") is None:
+              raise SystemExit("initial independent review missing")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"final_correction={'true' if review.get('final_correction_performed') is True else 'false'}\n")
+              stream.write(f"has_rereview={'true' if review.get('rereview') is not None else 'false'}\n")
+          PY
+
+      - name: Create preflight Discussion App token
+        id: preflight-discussion-token
+        if: steps.publication.outputs.action == 'RESUME'
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: ${{ env.RSI_SOURCE_NAME }}
+          permission-discussions: write
+          permission-members: read
+
+      - name: Run authoritative publication preflight
+        id: preflight
+        if: steps.publication.outputs.action == 'RESUME'
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.preflight-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.preflight-discussion-token.outputs.app-slug }}
+          EXPECTED_ATTESTATION_SHA256: ${{ steps.publication.outputs.validation_attestation_sha256 }}
+          EXPECTED_BINDING_SHA256: ${{ steps.publication.outputs.binding_sha256 }}
+          EXPECTED_PUBLIC_COMMIT: ${{ steps.public-revision.outputs.public_commit }}
+          EXPECTED_TASK_TREE_SHA256: ${{ steps.publication.outputs.task_tree_sha256 }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task publication-preflight \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --binding "$GITHUB_WORKSPACE/trusted/state/controller/publication-binding.json" \
+            --expected-binding-sha256 "$EXPECTED_BINDING_SHA256" \
+            --expected-public-commit "$EXPECTED_PUBLIC_COMMIT" \
+            --expected-validation-attestation-sha256 "$EXPECTED_ATTESTATION_SHA256" \
+            --expected-task-tree-sha256 "$EXPECTED_TASK_TREE_SHA256" \
+            --proposal-out "$RSI_PUBLISH_ROOT/proposal.md" \
+            > "$RSI_PUBLISH_ROOT/preflight.json"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          value = json.loads(Path(os.environ['RSI_PUBLISH_ROOT']).joinpath('preflight.json').read_text())
+          allowed = {'AUTHORIZED', 'STALE_PROPOSAL', 'RECONFIRM_REQUIRED', 'REVISION_REQUIRED', 'INELIGIBLE', 'TRANSIENT_FAILURE'}
+          if value.get('status') not in allowed:
+              raise SystemExit('invalid publication authority result')
+          with Path(os.environ['GITHUB_OUTPUT']).open('a', encoding='utf-8') as stream:
+              stream.write(f"status={value['status']}\n")
+              stream.write(f"authorized={'true' if value['authorized'] else 'false'}\n")
+          PY
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Run private static and compiler validation
+        if: steps.preflight.outputs.authorized == 'true'
+        env:
+          EXPECTED_SLUG: ${{ steps.publication.outputs.slug }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+        run: |
+          set -euo pipefail
+          mkdir -p "$RSI_PUBLISH_ROOT"
+          python3 trusted/skills/automation/discussion_task/pipeline.py validate \
+            "trusted/state/agent/output/$EXPECTED_SLUG" \
+            --proposal "$RSI_PUBLISH_ROOT/proposal.md" \
+            --harness-root trusted/public/RSI-Harness \
+            --json > "$RSI_PUBLISH_ROOT/validation.json"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report = json.loads(Path(os.environ["RSI_PUBLISH_ROOT"]).joinpath("validation.json").read_text())
+          if report.get("ok") is not True or report.get("errors") != 0 or report.get("compiler", {}).get("status") != "passed":
+              raise SystemExit("publisher validation did not pass")
+          PY
+
+      - name: Preassemble private repository read-only
+        if: steps.preflight.outputs.authorized == 'true'
+        env:
+          EXPECTED_ATTESTATION_SHA256: ${{ steps.publication.outputs.validation_attestation_sha256 }}
+          EXPECTED_TASK_TREE_SHA256: ${{ steps.publication.outputs.task_tree_sha256 }}
+          RSI_FINAL_CORRECTION: ${{ steps.revalidate.outputs.final_correction }}
+          RSI_HAS_REREVIEW: ${{ steps.revalidate.outputs.has_rereview }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+        run: |
+          set -euo pipefail
+          args=(
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json"
+            --generation-result "$GITHUB_WORKSPACE/trusted/state/agent/generation-result.json"
+            --initial-review "$GITHUB_WORKSPACE/trusted/state/controller/selected-initial-review.json"
+            --validation-report "$GITHUB_WORKSPACE/trusted/state/controller/selected-validation-report.json"
+            --validation-attestation "$GITHUB_WORKSPACE/trusted/state/controller/validation-attestation.json"
+            --expected-validation-attestation-sha256 "$EXPECTED_ATTESTATION_SHA256"
+            --expected-task-tree-sha256 "$EXPECTED_TASK_TREE_SHA256"
+            --output-root "$GITHUB_WORKSPACE/trusted/state/agent/output"
+            --private-project-root "$GITHUB_WORKSPACE/trusted/skills"
+            --public-project-root "$GITHUB_WORKSPACE/trusted/public-source"
+            --destination "$RSI_PUBLISH_ROOT/preflight-repository"
+            --manifest-out "$RSI_PUBLISH_ROOT/preflight-manifest.json"
+            --dry-run
+          )
+          if test "$RSI_HAS_REREVIEW" = true; then args+=(--rereview "$GITHUB_WORKSPACE/trusted/state/controller/selected-rereview.json"); fi
+          if test "$RSI_FINAL_CORRECTION" = true; then args+=(--final-correction-performed); fi
+          python3 -m automation.discussion_task assemble-publication "${args[@]}"
+
+      - name: Assemble private repository
+        if: steps.preflight.outputs.authorized == 'true'
+        env:
+          EXPECTED_ATTESTATION_SHA256: ${{ steps.publication.outputs.validation_attestation_sha256 }}
+          EXPECTED_TASK_TREE_SHA256: ${{ steps.publication.outputs.task_tree_sha256 }}
+          RSI_FINAL_CORRECTION: ${{ steps.revalidate.outputs.final_correction }}
+          RSI_HAS_REREVIEW: ${{ steps.revalidate.outputs.has_rereview }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+        run: |
+          set -euo pipefail
+          args=(
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json"
+            --generation-result "$GITHUB_WORKSPACE/trusted/state/agent/generation-result.json"
+            --initial-review "$GITHUB_WORKSPACE/trusted/state/controller/selected-initial-review.json"
+            --validation-report "$GITHUB_WORKSPACE/trusted/state/controller/selected-validation-report.json"
+            --validation-attestation "$GITHUB_WORKSPACE/trusted/state/controller/validation-attestation.json"
+            --expected-validation-attestation-sha256 "$EXPECTED_ATTESTATION_SHA256"
+            --expected-task-tree-sha256 "$EXPECTED_TASK_TREE_SHA256"
+            --output-root "$GITHUB_WORKSPACE/trusted/state/agent/output"
+            --private-project-root "$GITHUB_WORKSPACE/trusted/skills"
+            --public-project-root "$GITHUB_WORKSPACE/trusted/public-source"
+            --destination "$RSI_PUBLISH_ROOT/repository"
+            --manifest-out "$RSI_PUBLISH_ROOT/manifest.json"
+          )
+          if test "$RSI_HAS_REREVIEW" = true; then args+=(--rereview "$GITHUB_WORKSPACE/trusted/state/controller/selected-rereview.json"); fi
+          if test "$RSI_FINAL_CORRECTION" = true; then args+=(--final-correction-performed); fi
+          python3 -m automation.discussion_task assemble-publication "${args[@]}"
+
+      - name: Apply fixed publication authority invalidation
+        id: invalidate
+        if: steps.preflight.outputs.status == 'STALE_PROPOSAL' || steps.preflight.outputs.status == 'RECONFIRM_REQUIRED' || steps.preflight.outputs.status == 'REVISION_REQUIRED'
+        env:
+          RSI_AUTHORITY_STATUS: ${{ steps.preflight.outputs.status }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task invalidate-publication \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --status "$RSI_AUTHORITY_STATUS"
+          python3 - <<'PY'
+          import os
+          import shutil
+          from pathlib import Path
+
+          proposed = Path(os.environ['RSI_PUBLISH_ROOT']) / 'invalidated-state'
+          shutil.copytree('trusted/state', proposed, ignore=shutil.ignore_patterns('.git'), symlinks=False)
+          PY
+
+      - name: Create invalidation State token
+        id: invalidation-state-token
+        if: steps.invalidate.outcome == 'success'
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_GITHUB_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: RSI-Task-State
+          permission-contents: write
+          skip-token-revoke: true # zizmor: ignore[github-app] manually revoked after push
+
+      - name: Push authority invalidation State
+        if: steps.invalidation-state-token.outcome == 'success'
+        env:
+          DISCUSSION_NUMBER: ${{ steps.state-select.outputs.discussion_number }}
+          EXPECTED_STATE_HEAD: ${{ steps.state-select.outputs.expected_head }}
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_AUTHOR_NAME: rsi-task-worker[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: rsi-task-worker[bot]
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+          RSI_STATE_WRITE_TOKEN: ${{ steps.invalidation-state-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import shutil
+          from pathlib import Path
+          from automation.discussion_task.state_git import StateRepository
+
+          root = Path('trusted/state')
+          proposed = Path(os.environ['RSI_PUBLISH_ROOT']) / 'invalidated-state'
+          repository = StateRepository(root, os.environ['RSI_STATE_WRITE_TOKEN'])
+          repository.checkout_or_create(int(os.environ['DISCUSSION_NUMBER']))
+          for path in list(root.iterdir()):
+              if path.name != '.git':
+                  shutil.rmtree(path) if path.is_dir() else path.unlink()
+          for path in sorted(proposed.rglob('*')):
+              target = root / path.relative_to(proposed)
+              if path.is_dir(): target.mkdir(parents=True, exist_ok=True)
+              elif path.is_file(): target.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(path, target)
+              else: raise SystemExit('invalid proposed State entry')
+
+          def exact_or_fail(remote, local):
+              if remote == local:
+                  return {}
+              raise RuntimeError('concurrent State change')
+
+          repository.commit_and_push(os.environ['EXPECTED_STATE_HEAD'], reconcile=exact_or_fail)
+          PY
+
+      - name: Revoke invalidation State token
+        if: always() && steps.invalidation-state-token.outcome == 'success'
+        env:
+          RSI_STATE_WRITE_TOKEN: ${{ steps.invalidation-state-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task.github_operations revoke-token --token-env RSI_STATE_WRITE_TOKEN
+          unset RSI_STATE_WRITE_TOKEN
+
+      - name: Fail closed on non-actionable publication authority
+        if: steps.preflight.outputs.status == 'INELIGIBLE' || steps.preflight.outputs.status == 'TRANSIENT_FAILURE'
+        run: |
+          set -euo pipefail
+          echo 'publication authority could not be established' >&2
+          exit 1
+
+      - name: Create owner reservation token
+        id: owner-token
+        if: steps.preflight.outputs.authorized == 'true' && steps.publication.outputs.reservation_present != 'true'
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_GITHUB_APP_PRIVATE_KEY }}
+          # A repository-scoped token cannot create its not-yet-existing target.
+          owner: OpenRSI-Foundation # zizmor: ignore[github-app] target repository does not exist yet
+          permission-administration: write
+          # Empty-repository recovery proves the absence of refs before reuse.
+          permission-contents: read
+          # Manual DELETE immediately after create/observe narrows lifetime.
+          skip-token-revoke: true # zizmor: ignore[github-app] manually revoked after reservation
+
+      - name: Revalidate authority before repository reservation
+        id: reservation-authority
+        if: steps.owner-token.outcome == 'success'
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.preflight-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.preflight-discussion-token.outputs.app-slug }}
+          EXPECTED_ATTESTATION_SHA256: ${{ steps.publication.outputs.validation_attestation_sha256 }}
+          EXPECTED_BINDING_SHA256: ${{ steps.publication.outputs.binding_sha256 }}
+          EXPECTED_PUBLIC_COMMIT: ${{ steps.publication.outputs.public_commit }}
+          EXPECTED_TASK_TREE_SHA256: ${{ steps.publication.outputs.task_tree_sha256 }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task publication-preflight \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --binding "$GITHUB_WORKSPACE/trusted/state/controller/publication-binding.json" \
+            --expected-binding-sha256 "$EXPECTED_BINDING_SHA256" \
+            --expected-public-commit "$EXPECTED_PUBLIC_COMMIT" \
+            --expected-validation-attestation-sha256 "$EXPECTED_ATTESTATION_SHA256" \
+            --expected-task-tree-sha256 "$EXPECTED_TASK_TREE_SHA256" \
+            > "$RSI_PUBLISH_ROOT/reservation-authority.json"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          value = json.loads(Path(os.environ['RSI_PUBLISH_ROOT']).joinpath('reservation-authority.json').read_text())
+          if (
+              set(value) != {'ok', 'command', 'status', 'authorized', 'binding_sha256'}
+              or value.get('ok') is not True
+              or value.get('command') != 'publication-preflight'
+              or value.get('status') != 'AUTHORIZED'
+              or value.get('authorized') is not True
+              or value.get('binding_sha256') != os.environ['EXPECTED_BINDING_SHA256']
+          ):
+              raise SystemExit('live reservation authority was unavailable')
+          PY
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Create or observe bound empty repository
+        id: reserve
+        if: steps.owner-token.outcome == 'success' && steps.reservation-authority.outcome == 'success'
+        env:
+          RSI_PUBLISH_TOKEN: ${{ steps.owner-token.outputs.token }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+        run: |
+          set -euo pipefail
+          # The adjacent live check leaves only required target GitHub API transactions inside reserve-publication as the check/use interval.
+          python3 -m automation.discussion_task reserve-publication \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --manifest "$RSI_PUBLISH_ROOT/manifest.json" \
+            --reservation-out "$RSI_PUBLISH_ROOT/reservation.json" \
+            > "$RSI_PUBLISH_ROOT/reserve-result.json"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          value = json.loads(Path(os.environ['RSI_PUBLISH_ROOT']).joinpath('reserve-result.json').read_text())
+          with Path(os.environ['GITHUB_OUTPUT']).open('a', encoding='utf-8') as stream:
+              stream.write(f"reservation_sha256={value['reservation_sha256']}\n")
+          PY
+          unset RSI_PUBLISH_TOKEN
+
+      - name: Revoke owner reservation token
+        id: owner-token-revoke
+        if: always() && steps.owner-token.outcome == 'success'
+        env:
+          RSI_PUBLISH_TOKEN: ${{ steps.owner-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task.github_operations revoke-token --token-env RSI_PUBLISH_TOKEN
+          unset RSI_PUBLISH_TOKEN
+
+      - name: Apply repository reservation checkpoint
+        id: apply-reservation
+        if: steps.reserve.outcome == 'success' && steps.owner-token-revoke.outcome == 'success'
+        env:
+          EXPECTED_RESERVATION_SHA256: ${{ steps.reserve.outputs.reservation_sha256 }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+          RSI_SLUG: ${{ steps.publication.outputs.slug }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task apply-publication-reservation \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --reservation "$RSI_PUBLISH_ROOT/reservation.json" \
+            --expected-reservation-sha256 "$EXPECTED_RESERVATION_SHA256" \
+            --slug "$RSI_SLUG"
+          python3 - <<'PY'
+          import os
+          import shutil
+          from pathlib import Path
+
+          proposed = Path(os.environ['RSI_PUBLISH_ROOT']) / 'reserved-state'
+          shutil.copytree('trusted/state', proposed, ignore=shutil.ignore_patterns('.git'), symlinks=False)
+          PY
+
+      - name: Create reservation State token
+        id: reservation-state-token
+        if: steps.apply-reservation.outcome == 'success'
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_GITHUB_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: RSI-Task-State
+          permission-contents: write
+          skip-token-revoke: true # zizmor: ignore[github-app] manually revoked after push
+
+      - name: Push durable reservation State
+        id: reservation-state-push
+        if: steps.reservation-state-token.outcome == 'success'
+        env:
+          DISCUSSION_NUMBER: ${{ steps.state-select.outputs.discussion_number }}
+          EXPECTED_STATE_HEAD: ${{ steps.state-select.outputs.expected_head }}
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_AUTHOR_NAME: rsi-task-worker[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: rsi-task-worker[bot]
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+          RSI_STATE_WRITE_TOKEN: ${{ steps.reservation-state-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import shutil
+          from pathlib import Path
+          from automation.discussion_task.state_git import StateRepository
+
+          root = Path('trusted/state')
+          proposed = Path(os.environ['RSI_PUBLISH_ROOT']) / 'reserved-state'
+          repository = StateRepository(root, os.environ['RSI_STATE_WRITE_TOKEN'])
+          repository.checkout_or_create(int(os.environ['DISCUSSION_NUMBER']))
+          for path in list(root.iterdir()):
+              if path.name != '.git':
+                  shutil.rmtree(path) if path.is_dir() else path.unlink()
+          for path in sorted(proposed.rglob('*')):
+              target = root / path.relative_to(proposed)
+              if path.is_dir(): target.mkdir(parents=True, exist_ok=True)
+              elif path.is_file(): target.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(path, target)
+              else: raise SystemExit('invalid proposed State entry')
+
+          def exact_or_fail(remote, local):
+              if remote == local:
+                  return {}
+              raise RuntimeError('concurrent State change')
+
+          commit = repository.commit_and_push(os.environ['EXPECTED_STATE_HEAD'], reconcile=exact_or_fail)
+          with Path(os.environ['GITHUB_OUTPUT']).open('a', encoding='utf-8') as stream:
+              stream.write(f'new_head={commit}\n')
+          PY
+
+      - name: Revoke reservation State token
+        id: reservation-state-token-revoke
+        if: always() && steps.reservation-state-token.outcome == 'success'
+        env:
+          RSI_STATE_WRITE_TOKEN: ${{ steps.reservation-state-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task.github_operations revoke-token --token-env RSI_STATE_WRITE_TOKEN
+          unset RSI_STATE_WRITE_TOKEN
+
+      - name: Select durable publication checkpoint
+        id: checkpoint
+        # Published repositories retain their reservation; REPLY must not push again.
+        if: steps.publication.outputs.action == 'RESUME' && steps.preflight.outputs.authorized == 'true' && (steps.publication.outputs.reservation_present == 'true' || (steps.reservation-state-push.outcome == 'success' && steps.reservation-state-token-revoke.outcome == 'success'))
+        env:
+          EXISTING_HEAD: ${{ steps.state-select.outputs.expected_head }}
+          EXISTING_RESERVATION_SHA256: ${{ steps.publication.outputs.reservation_sha256 }}
+          NEW_HEAD: ${{ steps.reservation-state-push.outputs.new_head }}
+          NEW_RESERVATION_SHA256: ${{ steps.reserve.outputs.reservation_sha256 }}
+          RESERVATION_PRESENT: ${{ steps.publication.outputs.reservation_present }}
+        run: |
+          set -euo pipefail
+          if test "$RESERVATION_PRESENT" = true; then
+            printf 'state_head=%s\nreservation_sha256=%s\n' "$EXISTING_HEAD" "$EXISTING_RESERVATION_SHA256" >> "$GITHUB_OUTPUT"
+          else
+            printf 'state_head=%s\nreservation_sha256=%s\n' "$NEW_HEAD" "$NEW_RESERVATION_SHA256" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create target repository token
+        id: target-token
+        if: steps.publication.outputs.action == 'RESUME' && steps.preflight.outputs.authorized == 'true' && steps.checkpoint.outcome == 'success'
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_GITHUB_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: ${{ steps.publication.outputs.repository_name }}
+          permission-administration: write
+          permission-contents: write
+          permission-members: read # the team grant on the new repository needs to see the team
+          skip-token-revoke: true # zizmor: ignore[github-app] manually revoked after completion
+
+      - name: Revalidate authority before content push
+        id: content-authority
+        if: steps.target-token.outcome == 'success'
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.preflight-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.preflight-discussion-token.outputs.app-slug }}
+          EXPECTED_ATTESTATION_SHA256: ${{ steps.publication.outputs.validation_attestation_sha256 }}
+          EXPECTED_BINDING_SHA256: ${{ steps.publication.outputs.binding_sha256 }}
+          EXPECTED_PUBLIC_COMMIT: ${{ steps.publication.outputs.public_commit }}
+          EXPECTED_TASK_TREE_SHA256: ${{ steps.publication.outputs.task_tree_sha256 }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task publication-preflight \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --binding "$GITHUB_WORKSPACE/trusted/state/controller/publication-binding.json" \
+            --expected-binding-sha256 "$EXPECTED_BINDING_SHA256" \
+            --expected-public-commit "$EXPECTED_PUBLIC_COMMIT" \
+            --expected-validation-attestation-sha256 "$EXPECTED_ATTESTATION_SHA256" \
+            --expected-task-tree-sha256 "$EXPECTED_TASK_TREE_SHA256" \
+            > "$RSI_PUBLISH_ROOT/content-authority.json"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          value = json.loads(Path(os.environ['RSI_PUBLISH_ROOT']).joinpath('content-authority.json').read_text())
+          if (
+              set(value) != {'ok', 'command', 'status', 'authorized', 'binding_sha256'}
+              or value.get('ok') is not True
+              or value.get('command') != 'publication-preflight'
+              or value.get('status') != 'AUTHORIZED'
+              or value.get('authorized') is not True
+              or value.get('binding_sha256') != os.environ['EXPECTED_BINDING_SHA256']
+          ):
+              raise SystemExit('live content authority was unavailable')
+          PY
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Push content and grant author collaborator
+        id: complete
+        if: steps.target-token.outcome == 'success' && steps.content-authority.outcome == 'success'
+        env:
+          EXPECTED_RESERVATION_SHA256: ${{ steps.checkpoint.outputs.reservation_sha256 }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+          RSI_PUBLISH_TOKEN: ${{ steps.target-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          # The adjacent live check leaves only required target GitHub API transactions inside complete-publication as the check/use interval.
+          python3 -m automation.discussion_task complete-publication \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --manifest "$RSI_PUBLISH_ROOT/manifest.json" \
+            --reservation "$RSI_PUBLISH_ROOT/reservation.json" \
+            --expected-reservation-sha256 "$EXPECTED_RESERVATION_SHA256"
+          unset RSI_PUBLISH_TOKEN
+
+      - name: Revoke target repository token
+        id: target-token-revoke
+        if: always() && steps.target-token.outcome == 'success'
+        env:
+          RSI_PUBLISH_TOKEN: ${{ steps.target-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task.github_operations revoke-token --token-env RSI_PUBLISH_TOKEN
+          unset RSI_PUBLISH_TOKEN
+
+      - name: Finalize published State
+        id: finalize
+        if: steps.complete.outcome == 'success' && steps.target-token-revoke.outcome == 'success'
+        env:
+          EXPECTED_RESERVATION_SHA256: ${{ steps.checkpoint.outputs.reservation_sha256 }}
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+          RSI_SLUG: ${{ steps.publication.outputs.slug }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task finalize-publication \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --reservation "$RSI_PUBLISH_ROOT/reservation.json" \
+            --expected-reservation-sha256 "$EXPECTED_RESERVATION_SHA256" \
+            --slug "$RSI_SLUG"
+          python3 - <<'PY'
+          import os
+          import shutil
+          from pathlib import Path
+
+          proposed = Path(os.environ['RSI_PUBLISH_ROOT']) / 'published-state'
+          shutil.copytree('trusted/state', proposed, ignore=shutil.ignore_patterns('.git'), symlinks=False)
+          PY
+
+      - name: Create final State token
+        id: final-state-token
+        if: steps.finalize.outcome == 'success'
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_GITHUB_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: RSI-Task-State
+          permission-contents: write
+          skip-token-revoke: true # zizmor: ignore[github-app] manually revoked after push
+
+      - name: Push final published State
+        id: final-state-push
+        if: steps.final-state-token.outcome == 'success'
+        env:
+          DISCUSSION_NUMBER: ${{ steps.state-select.outputs.discussion_number }}
+          EXPECTED_STATE_HEAD: ${{ steps.checkpoint.outputs.state_head }}
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_AUTHOR_NAME: rsi-task-worker[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: rsi-task-worker[bot]
+          RSI_PUBLISH_ROOT: ${{ runner.temp }}/rsi-publication
+          RSI_STATE_WRITE_TOKEN: ${{ steps.final-state-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import shutil
+          from pathlib import Path
+          from automation.discussion_task.state_git import StateRepository
+
+          root = Path('trusted/state')
+          proposed = Path(os.environ['RSI_PUBLISH_ROOT']) / 'published-state'
+          repository = StateRepository(root, os.environ['RSI_STATE_WRITE_TOKEN'])
+          repository.checkout_or_create(int(os.environ['DISCUSSION_NUMBER']))
+          for path in list(root.iterdir()):
+              if path.name != '.git':
+                  shutil.rmtree(path) if path.is_dir() else path.unlink()
+          for path in sorted(proposed.rglob('*')):
+              target = root / path.relative_to(proposed)
+              if path.is_dir(): target.mkdir(parents=True, exist_ok=True)
+              elif path.is_file(): target.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(path, target)
+              else: raise SystemExit('invalid proposed State entry')
+
+          def exact_or_fail(remote, local):
+              if remote == local:
+                  return {}
+              raise RuntimeError('concurrent State change')
+
+          repository.commit_and_push(os.environ['EXPECTED_STATE_HEAD'], reconcile=exact_or_fail)
+          PY
+
+      - name: Revoke final State token
+        id: final-state-token-revoke
+        if: always() && steps.final-state-token.outcome == 'success'
+        env:
+          RSI_STATE_WRITE_TOKEN: ${{ steps.final-state-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task.github_operations revoke-token --token-env RSI_STATE_WRITE_TOKEN
+          unset RSI_STATE_WRITE_TOKEN
+
+      - name: Create publication reply Discussion App token
+        id: publication-reply-discussion-token
+        if: steps.publication.outputs.action == 'REPLY' || (steps.final-state-push.outcome == 'success' && steps.final-state-token-revoke.outcome == 'success')
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: ${{ env.RSI_SOURCE_NAME }}
+          permission-discussions: write
+          permission-members: read
+
+      - name: Retry accepted assumptions reply after publication
+        if: steps.publication-reply-discussion-token.outcome == 'success' && (steps.publication.outputs.action == 'REPLY' || (steps.final-state-push.outcome == 'success' && steps.final-state-token-revoke.outcome == 'success'))
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.publication-reply-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.publication-reply-discussion-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task post-reply \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --comments "$GITHUB_WORKSPACE/trusted/state/controller/comments.json" \
+            --kind accepted
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Post authoritative publication reply
+        if: steps.publication-reply-discussion-token.outcome == 'success' && (steps.publication.outputs.action == 'REPLY' || (steps.final-state-push.outcome == 'success' && steps.final-state-token-revoke.outcome == 'success'))
+        env:
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.publication-reply-discussion-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.publication-reply-discussion-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          python3 -m automation.discussion_task post-reply \
+            --state "$GITHUB_WORKSPACE/trusted/state/state.json" \
+            --comments "$GITHUB_WORKSPACE/trusted/state/controller/comments.json" \
+            --kind publication
+          unset RSI_DISCUSSION_APP_TOKEN
+
+      - name: Create publisher failure Discussion App token
+        id: publisher-failure-token
+        if: failure() && github.event_name == 'repository_dispatch'
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.RSI_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RSI_DISPATCH_APP_PRIVATE_KEY }}
+          owner: OpenRSI-Foundation
+          repositories: ${{ env.RSI_SOURCE_NAME }}
+          permission-discussions: write
+          permission-members: read
+
+      - name: Post publisher failure details
+        if: always() && steps.publisher-failure-token.outcome == 'success'
+        continue-on-error: true
+        env:
+          RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+          RSI_DISCUSSION_APP_TOKEN: ${{ steps.publisher-failure-token.outputs.token }}
+          RSI_DISCUSSION_BOT_LOGIN: ${{ steps.publisher-failure-token.outputs.app-slug }}
+          RSI_FAILURE_DISPATCH_JSON: ${{ toJSON(github.event.client_payload) }}
+        run: |
+          python3 -m automation.discussion_task post-failure \
+            --workflow-error "$RSI_CONTROLLER_ROOT/workflow-error.json" \
+            --failed-step 'Private repository publication'

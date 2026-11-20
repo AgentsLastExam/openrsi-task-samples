@@ -1,0 +1,68 @@
+{
+  "qemu-alpine-ssh": {
+    "amd64_digest": "sha256:36eae1e0833c00456de60094756fae91d3f8243620cdf5d3f66ad682f2e8f333",
+    "config_digest": "sha256:d4e048347dea463d6d0aa78ce201ef9e8d612618ad216c513f3a36c7f72b70e4",
+    "env": [
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    ],
+    "index_digest": "sha256:36eae1e0833c00456de60094756fae91d3f8243620cdf5d3f66ad682f2e8f333",
+    "layer": {
+      "diff_id": "sha256:29034c89f30cf19b1323ac5c129e3e870a92dd6324879ecdf9cf4a84f87c8186",
+      "digest": "sha256:45bf7647bf5ddcc221392fbeb415cdf998f92ffc8d2663fd965474e2f630f9e7",
+      "files": [
+        {
+          "gid": 0,
+          "mode": "0o644",
+          "mtime": 0,
+          "path": "etc/apt/sources.list",
+          "sha256": "1b838c1d6045a89ef96e38404e0dc930fdf2bbc9790537a78ee865caca05616f",
+          "size": 442,
+          "uid": 0,
+          "upstream_sha256": "79b7dc6ff1d1072fe243b2da3095340c0d969d22a61aef229459e049d903e615"
+        }
+      ],
+      "size": 10263
+    },
+    "recipe": "apt-archive-r1",
+    "recipe_sha256": "a29c1cb661937106c43a0b86e3f59f9d581e0467b4e50376650e97744a186466",
+    "ref": "ghcr.io/benjamin-eecs/qemu-alpine-ssh@sha256:36eae1e0833c00456de60094756fae91d3f8243620cdf5d3f66ad682f2e8f333",
+    "upstream": {
+      "config_digest": "sha256:e868510787ba024e1fced364e94b5ae42c9b3076fa2345498edb833752188f93",
+      "ref": "mirror.gcr.io/alexgshaw/qemu-alpine-ssh@sha256:541e8214a8c4faa7b556531b899d45da21048fa2ca6dd328d8cb6c4cffa8e964"
+    },
+    "workdir": "/app"
+  },
+  "qemu-startup": {
+    "amd64_digest": "sha256:ef7c96dc144fcec04b42d0308e8f70ec74fc260269efe6c2eedefac2434b9696",
+    "config_digest": "sha256:3cbc3301c2248a2e3d20155ca6f70c1870c06bbb50be30c37452635c413dd368",
+    "env": [
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    ],
+    "index_digest": "sha256:ef7c96dc144fcec04b42d0308e8f70ec74fc260269efe6c2eedefac2434b9696",
+    "layer": {
+      "diff_id": "sha256:29034c89f30cf19b1323ac5c129e3e870a92dd6324879ecdf9cf4a84f87c8186",
+      "digest": "sha256:45bf7647bf5ddcc221392fbeb415cdf998f92ffc8d2663fd965474e2f630f9e7",
+      "files": [
+        {
+          "gid": 0,
+          "mode": "0o644",
+          "mtime": 0,
+          "path": "etc/apt/sources.list",
+          "sha256": "1b838c1d6045a89ef96e38404e0dc930fdf2bbc9790537a78ee865caca05616f",
+          "size": 442,
+          "uid": 0,
+          "upstream_sha256": "79b7dc6ff1d1072fe243b2da3095340c0d969d22a61aef229459e049d903e615"
+        }
+      ],
+      "size": 10263
+    },
+    "recipe": "apt-archive-r1",
+    "recipe_sha256": "a29c1cb661937106c43a0b86e3f59f9d581e0467b4e50376650e97744a186466",
+    "ref": "ghcr.io/benjamin-eecs/qemu-startup@sha256:ef7c96dc144fcec04b42d0308e8f70ec74fc260269efe6c2eedefac2434b9696",
+    "upstream": {
+      "config_digest": "sha256:7feacb1ee3f271a6a99b1ab8a04f0872411d651ef9319b5d6da2eb11b61bc210",
+      "ref": "mirror.gcr.io/alexgshaw/qemu-startup@sha256:1a666e049db553c5e713830b1f5de1953210ab7c99212d006bb4e46cbc6b6d04"
+    },
+    "workdir": "/app"
+  }
+}

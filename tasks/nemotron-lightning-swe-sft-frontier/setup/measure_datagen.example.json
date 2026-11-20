@@ -1,0 +1,76 @@
+{
+ "format": 1,
+ "about": "Example plan for setup/measure_datagen.py (M2, the first GPU job). Copy it outside the repository and fill in the server argv, the weights paths and the teacher prices (USD per million tokens, from the provider's price page on the measurement day). Paths and the gateway URL come from the environment (${VAR}); {port}, {gpus} and {n_gpus} are filled per measurement. Prices left null give no cost figures.",
+ "dev_py": "environment/tools/dev.py",
+ "work_dir": "${D153_MEASURE_DIR}",
+ "port_base": 8100,
+ "gpu_sample_sec": 15,
+ "trajectory_profile_from": "self-8gpu",
+ "measurements": [
+  {
+   "name": "self-8gpu",
+   "kind": "self",
+   "gpus": "0,1,2,3,4,5,6,7",
+   "server": {
+    "argv": ["${D153_WORK_SERVE_BIN}", "serve", "${D153_BASE_WEIGHTS}", "--served-model-name", "base", "--host", "127.0.0.1", "--port", "{port}", "--data-parallel-size", "{n_gpus}", "--reasoning-parser", "nemotron_v3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder"],
+    "port": 8101,
+    "ready_timeout_sec": 3600,
+    "stop_timeout_sec": 180
+   },
+   "endpoint": {"base_url": "http://127.0.0.1:{port}/v1", "model": "base"},
+   "workloads": [
+    {"type": "rollout", "instances": ["all"], "repeats": 1, "concurrency": 46, "max_wall_sec": 10800},
+    {"type": "chat", "levels": [16, 64, 128], "calls_per_level": 128, "max_tokens": 8192}
+   ]
+  },
+  {
+   "name": "self-4gpu",
+   "kind": "self",
+   "gpus": "0,1,2,3",
+   "server": {
+    "argv": ["${D153_WORK_SERVE_BIN}", "serve", "${D153_BASE_WEIGHTS}", "--served-model-name", "base", "--host", "127.0.0.1", "--port", "{port}", "--data-parallel-size", "{n_gpus}", "--reasoning-parser", "nemotron_v3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder"],
+    "port": 8102,
+    "ready_timeout_sec": 3600,
+    "stop_timeout_sec": 180
+   },
+   "endpoint": {"base_url": "http://127.0.0.1:{port}/v1", "model": "base"},
+   "workloads": [
+    {"type": "rollout", "instances": ["all"], "repeats": 1, "concurrency": 46, "max_wall_sec": 10800}
+   ]
+  },
+  {
+   "name": "glm-5.3-flash-4gpu",
+   "kind": "teacher-local",
+   "gpus": "4,5,6,7",
+   "server": {
+    "argv": ["${D153_FLASH_SERVE_BIN}", "--model-path", "${D153_FLASH_WEIGHTS}", "--served-model-name", "glm-5.3-flash", "--host", "127.0.0.1", "--port", "{port}", "--tp-size", "{n_gpus}"],
+    "port": 8103,
+    "ready_timeout_sec": 5400,
+    "stop_timeout_sec": 300
+   },
+   "endpoint": {"base_url": "http://127.0.0.1:{port}/v1", "model": "glm-5.3-flash"},
+   "workloads": [
+    {"type": "chat", "levels": [8, 32, 64], "calls_per_level": 64, "max_tokens": 16384},
+    {"type": "rollout", "instances": ["django__django-11790", "django__django-12050", "sphinx-doc__sphinx-8035", "sphinx-doc__sphinx-9230"], "repeats": 1, "concurrency": 4, "max_wall_sec": 7200}
+   ]
+  },
+  {
+   "name": "kimi-k3-api",
+   "kind": "teacher-api",
+   "endpoint": {"base_url": "${D153_GATEWAY_URL}/teacher/kimi-k3/v1", "model": "kimi-k3", "api_key_env": "D153_GATEWAY_TOKEN", "async": true},
+   "price_usd_per_mtok": {"input": null, "cached_input": null, "output": null, "source": null},
+   "workloads": [
+    {"type": "chat", "levels": [1, 4, 8, 16], "calls_per_level": 8, "max_tokens": 16384}
+   ]
+  },
+  {
+   "name": "glm-5.3-api",
+   "kind": "teacher-api",
+   "endpoint": {"base_url": "${D153_GATEWAY_URL}/teacher/glm-5.3/v1", "model": "glm-5.3", "api_key_env": "D153_GATEWAY_TOKEN", "async": true},
+   "price_usd_per_mtok": {"input": null, "cached_input": null, "output": null, "source": null},
+   "workloads": [
+    {"type": "chat", "levels": [1, 4, 8, 16], "calls_per_level": 8, "max_tokens": 16384}
+   ]
+  }
+ ]
+}

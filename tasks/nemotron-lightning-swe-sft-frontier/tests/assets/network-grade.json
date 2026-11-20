@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "status": "default",
+  "source": "default list (the approved set), in force until setup/prepare.py gate-freeze writes the gate frozen list (status frozen, a subset of network-grade-allowed.json)",
+  "public_verify": [
+    "matplotlib__matplotlib-20488",
+    "psf__requests-1142",
+    "psf__requests-1724",
+    "psf__requests-1766",
+    "psf__requests-1921",
+    "psf__requests-2317",
+    "sphinx-doc__sphinx-10435",
+    "sphinx-doc__sphinx-7985",
+    "sphinx-doc__sphinx-8269",
+    "sphinx-doc__sphinx-8475"
+  ]
+}

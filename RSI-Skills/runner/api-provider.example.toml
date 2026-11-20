@@ -1,0 +1,7 @@
+model_provider = "rsi-api"
+
+[model_providers.rsi-api]
+name = "RSI API"
+base_url = "https://api.example.invalid/v1"
+wire_api = "responses"
+requires_openai_auth = true

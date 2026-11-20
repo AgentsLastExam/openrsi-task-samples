@@ -1,0 +1,10 @@
+#!/bin/bash
+# Megatron-Bridge checkpoint conversion (import, export, roundtrip) with the
+# Bridge launcher's own arguments; lightning_sft.convert runs it with this
+# image's worker (gradient accumulation fusion off without APEX).
+set -euo pipefail
+export VIRTUAL_ENV=/opt/venvs/train
+export PATH="/opt/venvs/train/bin:$PATH"
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 WANDB_MODE=disabled
+cd /workspace/runs
+exec /opt/venvs/train/bin/python -P -m lightning_sft.convert "$@"

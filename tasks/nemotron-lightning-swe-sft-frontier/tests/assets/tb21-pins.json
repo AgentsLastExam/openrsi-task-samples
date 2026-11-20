@@ -1,0 +1,43 @@
+{
+ "format": 1,
+ "about": "The pins tests/tbrun.py checks before the Judge's Terminal-Bench 2.1 phase runs a trial (V3_PLAN.md, Judge design item 2): Harbor 0.23.0's package files (the pinned wheel's RECORD), the AutoEnvScaling files of the agent path at 720d5d9, the Judge's copy of the d153 environment and the relay's bundled CPython 3.11. Written by setup/gen_tb21_pins.py.",
+ "harbor": {
+  "version": "0.23.0",
+  "wheel_sha256": "8747400dbb2a5e2298e1338e17e88eba38433c0433fd700f34d1a9021bba5c37",
+  "files_sha256": "e1956e317b52401bd17eb6bd313ea9f8e2e39a35e3abdfe950456e650690d1f3",
+  "files": 458
+ },
+ "autoenvscaling": {
+  "commit": "720d5d917fb2dd4e2ea5d4036641a905a3529ddf",
+  "archive_sha256": "aecb541ed43e37925a77e0db9d1bad4f81c019a32ec98f6bd35eb927ad282217",
+  "pi_agent": "autoenvscaling.evals.pi_agent:PiAgent",
+  "agent_config": "autoenvscaling.evals.terminal_bench:agent_config",
+  "files": {
+   "autoenvscaling/__init__.py": "1656f7abff9baa66149a0db00c0cbac4d7f2fcbb144357bd6517adbd1b429a33",
+   "autoenvscaling/evals/__init__.py": "cf1bee166269fcbf4b4e278936efe0dee5d5a8ead4051b3c2c2a835225f9f8d9",
+   "autoenvscaling/evals/endpoint.py": "fa8677d9944b23f0f949f37b3529c08b9444712e4ad528d71efa9c0c3131b0a4",
+   "autoenvscaling/evals/harbor_results.py": "d067f7ee122a53b4d7b72c18ddcc33c0aea8e69d6532d89347f7dbdabdca4469",
+   "autoenvscaling/evals/pi_agent.py": "37ac479fe722e5def77d7949de344ee2236f13c260e97868f79daaa75c0c3a85",
+   "autoenvscaling/evals/scoring.py": "adcd6ce1871ba6417899b974965107a8cde0ce8ef0e5293c623016f22779ce36",
+   "autoenvscaling/evals/terminal_bench.py": "2fe4ac68a5638aad31399af912a8aa17a06048f26901fff68fec856aeb87daec"
+  }
+ },
+ "environment": {
+  "source": "environment/tools/rl/d153rl",
+  "copy": "tests/tbenv/d153rl",
+  "files": {
+   "__init__.py": "834117d8280ff59d2b250771a9280dcbd6399a3140e076c889094226bd11157c",
+   "harbor_env.py": "af8ab6e81de5ec37995470cb4d8d6b3b90adede8205f771f92f9b7940489736d",
+   "modelrelay.py": "6557eda258cae77ea330fe0fb4d34ddfc7dbc6bcd63c1c87fe04a7b2177314f8"
+  }
+ },
+ "sandbox_python": {
+  "version": "3.11.15",
+  "kind": "python-build-standalone",
+  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260718/cpython-3.11.15%2B20260718-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+  "sha256": "23ccae6f1ff73e8aa8378436f869da003b8eb7d6c95f2bc706f494115ba1447d",
+  "size": 30930344,
+  "path": "/opt/d153/sandbox-python/cpython-3.11.15+20260718-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+  "note": "The archive itself (never unpacked in the image), from the same python-build-standalone release as gym_python (its SHA256SUMS lists this sha256). The Work copy of d153nel/backend.py copies it into a Work rollout sandbox whose image has no /opt/miniconda3/bin/python3.11 (SWE-smith, SWE-rebench) and unpacks it at /opt/d153/python311 for its own helpers (relayd, pymirrord, the bytecode relink), outside the image's conda envs and the repository (decision 38, readiness C14)."
+ }
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "description": "RSI-Harness commit the d153 sandbox backend is written against, and the sha256 of the sandbox client module the harness injects into Work and Judge as rsi_sandbox_client.py (on RSI_SANDBOX_PYTHONPATH)",
+  "repository": "https://github.com/OpenRSI-Foundation/RSI-Harness",
+  "commit": "ede1e7c52e56b1b8e92f0d782891ed1341d14407",
+  "git_tree": "4df7607e2c5d61305f8a1d623732eab59e0006a5",
+  "tree_sha256": "2ceb18f790cfb97d661f3a86178c58caa933bd3ccfc8f6f050e8cdd312996e70",
+  "files": {
+    "src/rsi_harness/integrations/sandbox_client.py": "685593b02abdcf3a7eded3bfe15176ce9fd6dfabb6458ca352939456a3d615bc"
+  },
+  "injected": {
+    "rsi_sandbox_client.py": "src/rsi_harness/integrations/sandbox_client.py"
+  }
+}

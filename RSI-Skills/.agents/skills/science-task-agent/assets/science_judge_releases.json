@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "library": "science_judge.py",
+  "current": "13",
+  "releases": [
+    {
+      "version": "3",
+      "sha256": "48850c287f88bbe75ee104d6141e724d23b1999f290f37128a331bbba5dcd359",
+      "accepted": true,
+      "judge_without_root": "refused",
+      "summary": "Routes run as dedicated uids under a root Judge; a Judge that is not root fails the round as infrastructure. A candidate file at a declared route output is never copied into the route."
+    },
+    {
+      "version": "4",
+      "sha256": "0e2c85058ca9daf9450b7f83212e8a28290624487e402b1bdf07925524495966",
+      "accepted": true,
+      "judge_without_root": "landlock",
+      "summary": "Adds isolation for a Judge that is not root, such as a cluster Judge: Landlock confines each route and checker to its own copy, with the seccomp truncation guard on Landlock ABI 1 and 2, a child subreaper and /dev/shm cleanup; routes that keep the Judge's uid cannot trace it or reach into its memory (a non-dumpable Judge and a seccomp guard on ptrace, process_vm_readv/writev, process_madvise, pidfd_getfd and move_pages); the operator's same-user fallback; rsi-agent's isolation report recorded in review.json; and the library's version and sha256 in bundle.json, review.json and review-error.json."
+    },
+    {
+      "version": "5",
+      "sha256": "512fb9e67281613b9be4e71dc8a3d5e7cb62c846089406a0a968ba0641cba7d0",
+      "accepted": true,
+      "judge_without_root": "landlock",
+      "reviews": "llm",
+      "summary": "Each rubric review is one rsi-agent llm call to the task's judge_model (the task declares judge_model beside model_access = true); the prompt carries the evidence content within JudgeConfig.review_evidence_chars, bundle.json as the Judge's view with checkers first, and marks every file or stream truncated or not shown. The integrity audit stays an rsi-agent exec call. review.json records judge_model, judge_model_effort and review_evidence."
+    },
+    {
+      "version": "6",
+      "sha256": "98edb70b8aaa553b9e1ae41cab46a1c7bc55947f7d0abff8be8ece09bfb0cb3b",
+      "accepted": true,
+      "judge_without_root": "landlock",
+      "reviews": "llm",
+      "summary": "Beta-test local release: probe actual ruleset support during validation; operator-only landlock-no-signal compatibility for partial ABI 6; record actual scope capabilities and reduced isolation. No scientific scoring changes."
+    },
+    {
+      "version": "7",
+      "sha256": "474448d9408cd3bc8b1fa5cf7cb1deb59b81b31a4055cf8175db1f94b6fe8867",
+      "accepted": true,
+      "judge_without_root": "landlock",
+      "reviews": "llm",
+      "summary": "Aligns partial-Landlock compatibility with General: RSI_JUDGE_ALLOW_MISSING_LANDLOCK_SIGNAL=1, explicit opt-in and EINVAL on reported ABI 6 only. Existing v3-v6 releases remain immutable and accepted. No scientific scoring changes."
+    },
+    {
+      "version": "8",
+      "sha256": "7392d8b1990f1d8077ec60da521f97ce141f4557ac1834add09142fd1a9987e0",
+      "accepted": true,
+      "judge_without_root": "landlock",
+      "reviews": "llm",
+      "summary": "Adds task-declared necessary checker bindings and staged-file citation checks before a model pass can score. Audits candidate provenance across supplied history; the audit model determines whether missing ranges prevent establishing provenance. Earlier releases remain immutable; tasks must explicitly adopt the new library and bindings and revalidate."
+    },
+    {
+      "version": "8.1",
+      "sha256": "89c778e5b458fd679fc5bc7e92c0dbeba0be40ba7da0936d450940a696ff1c23",
+      "accepted": false,
+      "judge_without_root": "landlock",
+      "reviews": "llm",
+      "summary": "Stream frozen raw evidence to disk; opt-in readonly full-candidate access for trusted checkers and bounded selected model evidence with a complete digest manifest. Full frozen evidence remains checked; required-check scoring is unchanged. Existing tasks retain their release.",
+      "reason": "The integrity audit omitted the bulk manifest from its file listing, and whitelist selection could silently omit non-raw evidence. Adopt 8.2 and revalidate; scientific requirements are unchanged."
+    },
+    {
+      "version": "8.2",
+      "sha256": "2a432192522448dc3055e163d8755684f8965d35ccfa6fa60b6e34a8eb9277d6",
+      "accepted": true,
+      "judge_without_root": "landlock",
+      "reviews": "llm",
+      "summary": "Retain all evidence by default; only explicit raw paths may remain on disk and require a bound readonly checker. Audit lists the full manifest. All model reviews receive untruncated omission/missing-file disclosure. Supersedes withdrawn 8.1."
+    },
+    {
+      "version": "9",
+      "sha256": "d07899466606c7bc71b272f45db634eb295f5fd905de92f11820e734cdb0c910",
+      "accepted": true,
+      "judge_without_root": "landlock",
+      "reviews": "llm",
+      "summary": "Before a root Judge runs candidate code or calls a model, probe actual private-directory and file permissions on its logs filesystem as representative route and Agent uids. Unsafe or unverifiable mounts fail as infrastructure with no reward. Non-root isolation and scientific scoring are unchanged. Earlier releases remain immutable; existing tasks must adopt the new library and revalidate."
+    },
+    {
+      "version": "9.1",
+      "sha256": "5d182eb6ad2aed3e635e6a4b87a8ab658dac7a8406af2112934a20d070c01b38",
+      "accepted": true,
+      "judge_without_root": "landlock",
+      "reviews": "llm",
+      "summary": "Combines release 8.2 raw-evidence preservation and complete omission disclosure with release 9 actual-mount private-directory permission probes. Required-check scoring and scientific criteria remain unchanged; existing tasks must explicitly migrate and revalidate."
+    },
+    {
+      "version": "9.2",
+      "sha256": "cf7267a5dee6853d7fe53cdd8dde53fac5994a8bbf6d2ef69e4946d687f9bff5",
+      "accepted": true,
+      "judge_without_root": "landlock",
+      "reviews": "llm",
+      "summary": "Probe each distinct filesystem holding mutable private Judge state (logs and tmp), record covered paths and devices, and keep readonly scientific inputs untouched. Supersedes the logs-only scope of 9.1. Scientific criteria, required-check scoring and non-root isolation are unchanged."
+    },
+    {
+      "version": "9.3",
+      "sha256": "ceb4827c882a60859b9f415ef674d5315938ff01bbce4805443e92eba9877104",
+      "accepted": true,
+      "judge_without_root": "landlock",
+      "reviews": "llm",
+      "summary": "Extend the root permission preflight to tests, trajectory and WORKDIR. Probe every distinct writable filesystem with representative low UIDs; record kernel-confirmed readonly input mounts without writing scratch there. Scientific scoring, required checks and non-root isolation remain unchanged; earlier release hashes are immutable."
+    },
+    {
+      "version": "9.4",
+      "sha256": "5d5bca020962e41b2a0cdafaddd128b2fe9f3aa2ead47f407c70c48a32f30a8e",
+      "accepted": true,
+      "judge_without_root": "userns",
+      "reviews": "llm",
+      "summary": "Release 9.3 plus userns isolation where the Judge has neither root nor Landlock: own user, mount, PID and IPC namespaces, hidden paths and their other mounts covered, all else read-only but the route's copy. Every mode allows only Unix and NETLINK_ROUTE sockets and no keyrings, and denies AF_UNIX sockets and datagram socketpairs where abstract sockets reach beyond the Judge; Landlock also hides mount aliases. Root permission probes and scientific scoring are unchanged."
+    },
+    {
+      "version": "10",
+      "sha256": "c97f0c899af99cb478084f9be1a7c58fd990eda9e7cff1485042ddefa8fc5973",
+      "accepted": true,
+      "judge_without_root": "userns",
+      "reviews": "llm",
+      "summary": "Restores LLM scientific verdicts: checker diagnostics are evidence without RequiredCheck vetoes. Keeps staged-citation validation, integrity audit, isolation and bounded bulk evidence with a read_candidate checker. Earlier releases remain immutable; upgrading a task requires removing binding configuration, confirming its scoring contract and revalidation."
+    },
+    {
+      "version": "11",
+      "sha256": "9112a4cef47ec90c59e960650a4f275871baad2bd5932edf73e1b2f1246b1ada",
+      "accepted": true,
+      "judge_without_root": "userns",
+      "reviews": "llm",
+      "summary": "Require explicit Artifact or Benchmark track. Benchmark returns structured aggregate feedback without internal rubric text or diagnostics; private evidence, scientific verdicts, audit and pass-count scoring are unchanged."
+    },
+    {
+      "version": "12",
+      "sha256": "9824f2e2e120cde36b051ba7923aee380babff5de0a63c82cfe6515b1b5f5299",
+      "accepted": true,
+      "judge_without_root": "userns",
+      "reviews": "llm",
+      "summary": "Adds external-confirmation status for Artifact handoffs and restricted public failure feedback from formal Benchmark reviews. Rubric-count scoring, LLM scientific judgments and integrity audit remain unchanged."
+    },
+    {
+      "version": "13",
+      "sha256": "c2bdf1d0b3516fa5d41f0a4e86dfcd3e7a8caf3d2f749cb931a48405ddaac082",
+      "accepted": true,
+      "judge_without_root": "userns",
+      "reviews": "llm",
+      "summary": "Names the Scientific Discovery route scientific_discovery throughout configuration. Rubric verdicts, integrity audit, pass-count scoring, evidence handling and budgets are unchanged. Earlier release hashes remain immutable."
+    }
+  ]
+}

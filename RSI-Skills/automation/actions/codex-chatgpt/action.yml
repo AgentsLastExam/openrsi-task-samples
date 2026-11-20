@@ -1,0 +1,55 @@
+name: Codex Exec with mounted authentication
+description: Run one bounded Codex phase as the isolated rsi-codex user.
+inputs:
+  working-directory:
+    required: true
+  permission-profile:
+    required: true
+  prompt-file:
+    required: true
+  output-file:
+    required: true
+  output-schema-file:
+    required: true
+  model:
+    required: true
+  effort:
+    required: true
+  codex-home:
+    required: true
+  codex-args:
+    required: true
+  safety-strategy:
+    required: true
+  codex-user:
+    required: true
+  allow-users:
+    required: false
+    default: ""
+  allow-bot-users:
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Run bounded Codex phase
+      shell: bash
+      env:
+        RSI_CODEX_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        RSI_CODEX_PERMISSION_PROFILE: ${{ inputs.permission-profile }}
+        RSI_CODEX_PROMPT_FILE: ${{ inputs.prompt-file }}
+        RSI_CODEX_OUTPUT_FILE: ${{ inputs.output-file }}
+        RSI_CODEX_OUTPUT_SCHEMA_FILE: ${{ inputs.output-schema-file }}
+        RSI_CODEX_MODEL: ${{ inputs.model }}
+        RSI_CODEX_EFFORT: ${{ inputs.effort }}
+        RSI_CODEX_HOME: ${{ inputs.codex-home }}
+        RSI_CODEX_ARGS: ${{ inputs.codex-args }}
+        RSI_CODEX_SAFETY_STRATEGY: ${{ inputs.safety-strategy }}
+        RSI_CODEX_USER: ${{ inputs.codex-user }}
+        RSI_CODEX_ALLOW_USERS: ${{ inputs.allow-users }}
+        RSI_CODEX_ALLOW_BOT_USERS: ${{ inputs.allow-bot-users }}
+        RSI_GITHUB_TOKEN: ${{ github.token }}
+        RSI_CONTROLLER_ROOT: ${{ runner.temp }}/rsi-controller
+      run: |
+        set -euo pipefail
+        python3 -m automation.runner.codex_chatgpt

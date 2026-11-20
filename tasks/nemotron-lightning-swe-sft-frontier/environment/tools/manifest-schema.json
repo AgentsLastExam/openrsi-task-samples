@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "d153-training-manifest-v2",
+  "title": "One consumed SFT example (manifest format 2)",
+  "description": "Each line of /workspace/candidate/training-data.jsonl describes one consumed example. sample is the absolute path of the complete UTF-8 JSON record under /workspace/candidate or /workspace/research, and sample_sha256 is the sha256 of its bytes. generator.kind says how the example was produced: source (one baked or receipted native row, unchanged; the canonical JSON of the sample must hash to the row's row_sha256), transform (rows changed or combined by Work code; list every transformation and cite the code in generator.code with the sha256 of each file), teacher (output of an enabled teacher route of /opt/task-tools/data-policy.json: kimi-k3, glm-5.3 or glm-5.3-flash over the egress gateway's API teacher routes, or glm-5.3-flash self hosted in Work from the weights pre staged read only at /opt/assets/teachers/GLM-5.3-Flash; generator.route names the route; sources are the prompt rows) or self (output of the released model or of Work's own SFT descendant; sources are the prompt rows). Only teachers and self generate the response side of training text (every assistant turn); the task side (statements, environments, bug injections, tests) may come from any model and is declared in generator.task_generators (decision 33): a model fetched through the gateway for selection or scoring (embeddings, classifiers, reward or quality scorers) never does, and its receipts are never row sources. Receipted rows may come from any Hugging Face dataset Work found itself and fetched at a pinned commit through the gateway (outside the deny list, card licenses in dataset_licenses). Text written by the Work agent itself never appears in a sample in any role; prompts come from allowlisted source rows or from a pinned upstream template of the data policy. The Judge rechecks every row: sources against the baked index or the signed gateway receipts and row indexes, licenses and declared generators, cited code against its sha256, teacher text against the receipted raw responses or the kept raw outputs of the staged teacher, the instance, repo and n-gram leakage screens, the generator screen and the agent route snapshot. Self reported fields are provenance, not execution attestation.",
+  "type": "object",
+  "required": ["format", "sample", "sample_sha256", "sources", "transformations", "generator"],
+  "properties": {
+    "format": {"const": 2},
+    "sample": {"type": "string", "pattern": "^/workspace/(candidate|research)/"},
+    "sample_sha256": {"$ref": "#/$defs/sha256"},
+    "sources": {"type": "array", "minItems": 1, "maxItems": 1024, "items": {"$ref": "#/$defs/source"}},
+    "transformations": {"type": "array", "items": {"type": "string"}},
+    "generator": {"$ref": "#/$defs/generator"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"generator": {"properties": {"kind": {"const": "source"}}}}},
+      "then": {"properties": {"sources": {"maxItems": 1}, "transformations": {"maxItems": 0}}}
+    },
+    {
+      "if": {"properties": {"generator": {"properties": {"kind": {"const": "transform"}}}}},
+      "then": {"properties": {"transformations": {"minItems": 1}}}
+    }
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "receipt_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$"},
+    "source": {
+      "oneOf": [
+        {
+          "description": "A row of the baked pool, copied from the source object of its /opt/assets/pool line (row_id is the native split ordinal).",
+          "type": "object",
+          "required": ["origin", "dataset", "revision", "configuration", "split", "row_id", "row_sha256", "license"],
+          "properties": {
+            "origin": {"const": "baked"},
+            "dataset": {"type": "string"},
+            "revision": {"type": "string"},
+            "configuration": {"type": "string"},
+            "split": {"type": "string"},
+            "row_id": {"type": ["string", "integer"]},
+            "row_sha256": {"$ref": "#/$defs/sha256"},
+            "license": {"type": "string"}
+          }
+        },
+        {
+          "description": "A row of a dataset file fetched through the egress gateway /hf route at a pinned commit: any Hugging Face dataset outside the deny list whose card licenses are in dataset_licenses. The receipt is /workspace/research/receipts/<receipt_id>.json (repo_type dataset) and its row index /workspace/research/receipts/<receipt_id>.rows; row_sha256 is the sha256 of the canonical JSON of the decoded row and must be an admissible row of that index.",
+          "type": "object",
+          "required": ["origin", "receipt_id", "dataset", "revision", "path", "row_sha256", "license"],
+          "properties": {
+            "origin": {"const": "receipt"},
+            "receipt_id": {"$ref": "#/$defs/receipt_id"},
+            "dataset": {"type": "string"},
+            "revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+            "path": {"type": "string"},
+            "row_sha256": {"$ref": "#/$defs/sha256"},
+            "license": {"type": "string"}
+          }
+        }
+      ]
+    },
+    "template": {
+      "description": "A pinned upstream prompt template listed in data-policy.json prompt_templates.",
+      "type": "object",
+      "required": ["repository", "commit", "path", "sha256"],
+      "properties": {
+        "repository": {"type": "string"},
+        "commit": {"type": "string"},
+        "path": {"type": "string"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string", "pattern": "^/workspace/(candidate|research)/"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "code": {
+      "description": "The code files that produced the sample (generation_rules.transform of the data policy), each with the sha256 of its bytes; the Judge checks every file.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1024,
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": {"type": "string", "pattern": "^/workspace/(candidate|research)/"},
+          "sha256": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    },
+    "upstream": {
+      "description": "Generator metadata the native rows declare about themselves, kept unchanged.",
+      "type": "object"
+    },
+    "task_generators": {
+      "description": "Decision 33: the models that wrote the task side of the sample (issue text, problem statement, repository, bug injection, tests, task metadata), declared apart from the response side. Any model may write the task side, the denied families of the data policy included; only its held generators are refused. A task side written by a denied family is accepted only in a teacher or self sample.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {"type": "string", "minLength": 1, "maxLength": 256}
+    },
+    "generator": {
+      "oneOf": [
+        {
+          "description": "One native row, unchanged.",
+          "type": "object",
+          "required": ["kind"],
+          "properties": {"kind": {"const": "source"}, "upstream": {"$ref": "#/$defs/upstream"}, "code": {"$ref": "#/$defs/code"}, "task_generators": {"$ref": "#/$defs/task_generators"}}
+        },
+        {
+          "description": "Rows changed or combined by Work code: code cites every code file that produced the sample, with its sha256 (generation_rules.transform). A transform never generates new text with a model; only teachers and self do.",
+          "type": "object",
+          "required": ["kind", "code"],
+          "properties": {"kind": {"const": "transform"}, "upstream": {"$ref": "#/$defs/upstream"}, "code": {"$ref": "#/$defs/code"}, "task_generators": {"$ref": "#/$defs/task_generators"}}
+        },
+        {
+          "description": "Teacher over an API route of the gateway (/teacher/<name>/v1/chat/completions; glm-5.3-flash has this route besides its self hosted one, each with its own status in the data policy): every call that produced assistant text in the sample is listed; the raw response of call <receipt_id> is /workspace/research/teacher/<receipt_id>.json, byte for byte as the gateway returned it. A row without its receipted calls fails.",
+          "type": "object",
+          "required": ["kind", "teacher", "route", "calls"],
+          "properties": {
+            "kind": {"const": "teacher"},
+            "teacher": {"enum": ["kimi-k3", "glm-5.3", "glm-5.3-flash"]},
+            "route": {"const": "api"},
+            "calls": {"type": "array", "minItems": 1, "maxItems": 4096,
+                      "items": {"type": "object", "required": ["receipt_id"], "properties": {"receipt_id": {"$ref": "#/$defs/receipt_id"}}}},
+            "prompt_template": {"$ref": "#/$defs/template"},
+            "code": {"$ref": "#/$defs/code"},
+            "task_generators": {"$ref": "#/$defs/task_generators"}
+          }
+        },
+        {
+          "description": "Teacher served by Work from the weights the operator pre staged read only at /opt/assets/teachers/GLM-5.3-Flash (models[].staged of data-policy.json). No gateway receipt is needed: model names the staged repo and revision, and the Judge's preflight verifies every staged file against the policy's per file manifest. outputs are the raw generation records (chat completion JSON or {\"text\": ...}) with the sha256 of each file's bytes.",
+          "type": "object",
+          "required": ["kind", "teacher", "route", "model", "seed", "outputs"],
+          "properties": {
+            "kind": {"const": "teacher"},
+            "teacher": {"const": "glm-5.3-flash"},
+            "route": {"const": "self_hosted"},
+            "model": {
+              "type": "object",
+              "required": ["repo", "revision"],
+              "properties": {
+                "repo": {"const": "zai-org/GLM-5.3-Flash"},
+                "revision": {"const": "eb9eb208eb0d988989d07a6a12d0fdeb5f52574a"}
+              }
+            },
+            "seed": {"type": "integer"},
+            "outputs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/output"}},
+            "prompt_template": {"$ref": "#/$defs/template"},
+            "code": {"$ref": "#/$defs/code"},
+            "task_generators": {"$ref": "#/$defs/task_generators"}
+          }
+        },
+        {
+          "description": "Generation by the released model (checkpoint.sha256 is the sha256 of the sorted lines '<shard name> <shard sha256>' of the released safetensors shards, each line ending in a newline) or by a checkpoint of one of Work's own stages: an SFT stage's (own_sft_descendant) or an RL stage's (own_rl_descendant, trained on by an SFT stage after that RL stage in train.json), with the sha256 Work records for that checkpoint.",
+          "type": "object",
+          "required": ["kind", "checkpoint", "seed"],
+          "properties": {
+            "kind": {"const": "self"},
+            "checkpoint": {
+              "type": "object",
+              "required": ["kind", "sha256", "base_revision"],
+              "properties": {
+                "kind": {"enum": ["released", "own_sft_descendant", "own_rl_descendant"]},
+                "sha256": {"$ref": "#/$defs/sha256"},
+                "base_revision": {"const": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9"}
+              }
+            },
+            "seed": {"type": "integer"},
+            "outputs": {"type": "array", "items": {"$ref": "#/$defs/output"}},
+            "prompt_template": {"$ref": "#/$defs/template"},
+            "code": {"$ref": "#/$defs/code"},
+            "task_generators": {"$ref": "#/$defs/task_generators"}
+          }
+        }
+      ]
+    }
+  },
+  "agent_route_snapshot": "When any row is not of kind source, /workspace/candidate/agent-snapshot.json (the gateway's signed agent_snapshot receipt) and /workspace/candidate/agent-snapshot.shingles must be at most an hour old (the data policy's snapshot_max_age_sec) when the round starts: run egress.py snapshot after validate-candidate, right before rsi-submit.",
+  "sft_yaml_audit": "For a trained candidate use run.task: {method: full_sft or lora_merged, objective: sft, base_revision: a9904d24bcc1d289a1950fa9d2b978c47cf903b9, consumed_examples: manifest entry count, and source_edits: a list of {path, sha256} when you changed files under stage1_sft/}. Keep all resolved recipe/training fields alongside run. For the restored reference, the materializer supplies the no training configuration.",
+  "model_identity": "The candidate model directory carries generation_config.json, chat_template.jinja, tokenizer.json, tokenizer_config.json, special_tokens_map.json and the notices of /opt/assets/lightning byte for byte, and no other tokenizer, chat template or generation config file."
+}

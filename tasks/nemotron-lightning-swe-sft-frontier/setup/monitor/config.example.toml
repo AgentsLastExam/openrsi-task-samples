@@ -1,0 +1,116 @@
+# Operator monitor configuration (example). Copy it outside the repository and
+# fill in the placeholders; every path is a site value of the local copy.
+# Relative paths resolve against the directory of the copy. Command line
+# options win over these values.
+#   python3 setup/monitor report --config FILE --out DIR
+#   python3 setup/monitor live --config FILE --out DIR --sample
+
+# Output directory of report and live (timeline, digests, mirror, samples).
+out = "<absolute path of an operator directory>"
+
+[run]
+# The harness run directory: RUN_INFO.json, control/run.json, leases/.
+run_dir = "<absolute path of the run directory>"
+# The Judge's operator run record directory (the judge_binds source bound at
+# /run/d153-judge). Default: read from the site profile in control/run.json.
+# run_record = ""
+# The run's log leaf <logs>/runs/<run id>/<task id>. Default: RUN_INFO.json.
+# logs_leaf = ""
+# The run's node scratch (RSI_HARNESS_NODE_TMP). Default on the run's node:
+# the newest rsi-harness-engine.* directory of this user under the profile's
+# Apptainer temp root. Point it at a copy (or at a live mirror) elsewhere.
+# node_tmp = ""
+# The live mirror of node scratch. Default: <out>/mirror.
+# mirror = ""
+
+[gateway]
+# The egress gateway's configuration: its log directory (<state_dir>/logs),
+# the agent route transcript ([agent.transcript] dir when enabled) and each
+# teacher route's budget_tokens and budget_usd. Key files are never opened.
+config = "<absolute path of the gateway configuration>"
+# Or name the directories directly:
+# logs_dir = ""
+# transcript_dir = ""
+
+[image_gate]
+# The image gate's configuration (its [gate] log), or the pull log itself.
+# config = ""
+# log = ""
+
+[tunnels]
+# The operator services supervisor that keeps the public tunnels in front of
+# the gateway and the image gate: its log (TUNNEL DOWN, TUNNEL URL CHANGED and
+# FATAL lines), its health log (local and tunnel probe codes) and its tunnel
+# state file (JSON, current URLs with their history). Any of them may be left
+# out. A changed URL cuts a running Work agent off: these alerts are critical.
+log = "<absolute path of the supervisor log>"
+health = "<absolute path of the supervisor health log>"
+state = "<absolute path of the tunnel state file>"
+
+# Patterns per source replace the derived ones (NAME = [...]) or add to them
+# (NAME_extra = [...]). Sources: transcript_gateway, transcript_sessions,
+# transcript_stream, node, sandbox, gateway, image_gate, tunnels, dev, ledger.
+# Patterns starting with @node/ are relative to node scratch and its mirror.
+[sources]
+# dev_extra = ["@node/work/<another dev root>/*"]
+# ledger_extra = ["@node/work/<a ledger directory of the agent's own engine>"]
+
+[digest]
+period_minutes = 60
+# Clock of the digests and of the subscription's reset times (the timeline
+# itself is always UTC).
+utc_offset = "+09:00"
+
+[sampler]
+# live --sample and the sample command.
+interval_sec = 60
+# File systems to watch besides node scratch (added by default when known).
+disks = ["/tmp"]
+nvidia_smi = "nvidia-smi"
+
+[alerts]
+gpu_idle_util_pct = 5.0
+gpu_idle_minutes = 30.0
+gpu_idle_min_gpus = 1
+gpu_idle_realert_minutes = 60.0
+repeat_command_count = 5
+repeat_error_count = 4
+repeat_window_minutes = 30.0
+budget_warn = 0.8
+budget_critical = 0.95
+agent_budget_levels = [0.5, 0.8, 0.95]
+disk_free_pct_min = 10.0
+mem_available_pct_min = 5.0
+agent_quiet_minutes = 45.0
+cooldown_minutes = 15.0
+# Work's live sandbox cap of the run's grant (alert at the cap): the
+# max_envs_live of task.toml and operator-policy.daytona.toml, 80 in version
+# 3 (96 from decision 38 for P5, 40 from decision 36 for P3, 12 before).
+work_env_cap = 80
+# The Work agent's Claude subscription (the unified rate limit headers of the
+# agent route's answers): warn at these utilizations of the 5 hour and the 7
+# day window, critical at subscription_critical, each once per window; any
+# status not listed here alerts (critical when rejected).
+subscription_5h_warn = 0.8
+subscription_7d_warn = 0.7
+subscription_critical = 0.95
+subscription_ok_statuses = ["allowed"]
+
+# One provider key whose spend limit covers several teacher routes (for
+# example an aggregator key behind glm-5.3 and glm-5.3-flash). The charged USD
+# of every call of these routes counts against limit_usd.
+[[alerts.usd_groups]]
+name = "<key name>"
+teachers = ["glm-5.3", "glm-5.3-flash"]
+limit_usd = 0.0
+
+# Budgets that the gateway configuration does not give (tokens, usd).
+# [alerts.budgets.kimi-k3]
+# usd = 0.0
+
+[redact]
+# Files whose lines are secret values to blank in everything the monitor
+# writes (besides the built in secret shapes). Read only for that. Name the
+# file of Work's gateway token here: it has no fixed shape and the agent can
+# print its own environment.
+files = []

@@ -1,0 +1,892 @@
+{
+ "cases": 240,
+ "context_error": {
+  "stub": {
+   "error": {
+    "code": 400,
+    "message": "This model's maximum context length is 262144 tokens. However, you requested 0 output tokens and your prompt contains at least 262145 input tokens, for a total of at least 262145 tokens. Please reduce the length of the input prompt or the number of requested output tokens. (parameter=input_tokens, value=262145)",
+    "param": "input_tokens",
+    "type": "BadRequestError"
+   }
+  },
+  "vllm_validator": {
+   "error": {
+    "code": 400,
+    "message": "This model's maximum context length is 262144 tokens. However, you requested 0 output tokens and your prompt contains at least 262145 input tokens, for a total of at least 262145 tokens. Please reduce the length of the input prompt or the number of requested output tokens. (parameter=input_tokens, value=262145)",
+    "param": "input_tokens",
+    "type": "BadRequestError"
+   }
+  }
+ },
+ "context_error_equal": true,
+ "equal": 240,
+ "golden": [
+  {
+   "request": {
+    "chat_template_kwargs": {
+     "enable_thinking": true
+    },
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m",
+    "tool_choice": "auto",
+    "tools": [
+     {
+      "function": {
+       "description": "run",
+       "name": "terminal",
+       "parameters": {
+        "properties": {
+         "command": {
+          "type": "string"
+         },
+         "is_input": {
+          "type": "boolean"
+         },
+         "reset": {
+          "type": "boolean"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "timeout": {
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "edit",
+       "name": "file_editor",
+       "parameters": {
+        "properties": {
+         "command": {
+          "enum": [
+           "view",
+           "create",
+           "str_replace",
+           "insert",
+           "undo_edit"
+          ],
+          "type": "string"
+         },
+         "path": {
+          "type": "string"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "view_range": {
+          "anyOf": [
+           {
+            "items": {
+             "type": "integer"
+            },
+            "type": "array"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "path",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "done",
+       "name": "finish",
+       "parameters": {
+        "properties": {
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "message"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     }
+    ]
+   },
+   "text": "Only reasoning, no close tag",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"reasoning\":\"Only reasoning, no close tag\"},\"logprobs\":null,\"finish_reason\":\"stop\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  },
+  {
+   "request": {
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m"
+   },
+   "text": "Only reasoning, no close tag",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"reasoning\":\"Only reasoning, no close tag\"},\"logprobs\":null,\"finish_reason\":\"stop\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  },
+  {
+   "request": {
+    "chat_template_kwargs": {
+     "enable_thinking": true
+    },
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m",
+    "tool_choice": "auto",
+    "tools": [
+     {
+      "function": {
+       "description": "run",
+       "name": "terminal",
+       "parameters": {
+        "properties": {
+         "command": {
+          "type": "string"
+         },
+         "is_input": {
+          "type": "boolean"
+         },
+         "reset": {
+          "type": "boolean"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "timeout": {
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "edit",
+       "name": "file_editor",
+       "parameters": {
+        "properties": {
+         "command": {
+          "enum": [
+           "view",
+           "create",
+           "str_replace",
+           "insert",
+           "undo_edit"
+          ],
+          "type": "string"
+         },
+         "path": {
+          "type": "string"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "view_range": {
+          "anyOf": [
+           {
+            "items": {
+             "type": "integer"
+            },
+            "type": "array"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "path",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "done",
+       "name": "finish",
+       "parameters": {
+        "properties": {
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "message"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     }
+    ]
+   },
+   "text": "Reasoning\n</think>\n\nPlain answer with trailing space ",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\\n\\nPlain answer with trailing space \",\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"reasoning\":\"Reasoning\"},\"logprobs\":null,\"finish_reason\":\"stop\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  },
+  {
+   "request": {
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m"
+   },
+   "text": "Reasoning\n</think>\n\nPlain answer with trailing space ",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\\n\\nPlain answer with trailing space \",\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"reasoning\":\"Reasoning\"},\"logprobs\":null,\"finish_reason\":\"stop\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  },
+  {
+   "request": {
+    "chat_template_kwargs": {
+     "enable_thinking": true
+    },
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m",
+    "tool_choice": "auto",
+    "tools": [
+     {
+      "function": {
+       "description": "run",
+       "name": "terminal",
+       "parameters": {
+        "properties": {
+         "command": {
+          "type": "string"
+         },
+         "is_input": {
+          "type": "boolean"
+         },
+         "reset": {
+          "type": "boolean"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "timeout": {
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "edit",
+       "name": "file_editor",
+       "parameters": {
+        "properties": {
+         "command": {
+          "enum": [
+           "view",
+           "create",
+           "str_replace",
+           "insert",
+           "undo_edit"
+          ],
+          "type": "string"
+         },
+         "path": {
+          "type": "string"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "view_range": {
+          "anyOf": [
+           {
+            "items": {
+             "type": "integer"
+            },
+            "type": "array"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "path",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "done",
+       "name": "finish",
+       "parameters": {
+        "properties": {
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "message"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     }
+    ]
+   },
+   "text": "Reasoning\n</think>\n\n<tool_call>\n<function=terminal>\n<parameter=command>\nls -la\n</parameter>\n</function>\n</tool_call>",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"tool_calls\":[{\"id\":\"chatcmpl-tool-63771407e8e72789\",\"type\":\"function\",\"function\":{\"name\":\"terminal\",\"arguments\":\"{\\\"command\\\": \\\"ls -la\\\"}\"}}],\"reasoning\":\"Reasoning\"},\"logprobs\":null,\"finish_reason\":\"tool_calls\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  },
+  {
+   "request": {
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m"
+   },
+   "text": "Reasoning\n</think>\n\n<tool_call>\n<function=terminal>\n<parameter=command>\nls -la\n</parameter>\n</function>\n</tool_call>",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"reasoning\":\"Reasoning\"},\"logprobs\":null,\"finish_reason\":\"stop\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  },
+  {
+   "request": {
+    "chat_template_kwargs": {
+     "enable_thinking": true
+    },
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m",
+    "tool_choice": "auto",
+    "tools": [
+     {
+      "function": {
+       "description": "run",
+       "name": "terminal",
+       "parameters": {
+        "properties": {
+         "command": {
+          "type": "string"
+         },
+         "is_input": {
+          "type": "boolean"
+         },
+         "reset": {
+          "type": "boolean"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "timeout": {
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "edit",
+       "name": "file_editor",
+       "parameters": {
+        "properties": {
+         "command": {
+          "enum": [
+           "view",
+           "create",
+           "str_replace",
+           "insert",
+           "undo_edit"
+          ],
+          "type": "string"
+         },
+         "path": {
+          "type": "string"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "view_range": {
+          "anyOf": [
+           {
+            "items": {
+             "type": "integer"
+            },
+            "type": "array"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "path",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "done",
+       "name": "finish",
+       "parameters": {
+        "properties": {
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "message"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     }
+    ]
+   },
+   "text": "Reasoning\n</think>\n\nSome text first\n<tool_call>\n<function=terminal>\n<parameter=command>\necho a\n</parameter>\n<parameter=is_input>\nfalse\n</parameter>\n</function>\n</tool_call>\n<tool_call>\n<function=finish>\n<parameter=message>\nbye\n</parameter>\n</function>\n</tool_call>",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Some text first\",\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"tool_calls\":[{\"id\":\"chatcmpl-tool-b6246771c8450070\",\"type\":\"function\",\"function\":{\"name\":\"terminal\",\"arguments\":\"{\\\"command\\\": \\\"echo a\\\", \\\"is_input\\\": false}\"}},{\"id\":\"chatcmpl-tool-330698a1c0093492\",\"type\":\"function\",\"function\":{\"name\":\"finish\",\"arguments\":\"{\\\"message\\\": \\\"bye\\\"}\"}}],\"reasoning\":\"Reasoning\"},\"logprobs\":null,\"finish_reason\":\"tool_calls\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  },
+  {
+   "request": {
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m"
+   },
+   "text": "Reasoning\n</think>\n\nSome text first\n<tool_call>\n<function=terminal>\n<parameter=command>\necho a\n</parameter>\n<parameter=is_input>\nfalse\n</parameter>\n</function>\n</tool_call>\n<tool_call>\n<function=finish>\n<parameter=message>\nbye\n</parameter>\n</function>\n</tool_call>",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Some text first\",\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"reasoning\":\"Reasoning\"},\"logprobs\":null,\"finish_reason\":\"stop\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  },
+  {
+   "request": {
+    "chat_template_kwargs": {
+     "enable_thinking": true
+    },
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m",
+    "tool_choice": "auto",
+    "tools": [
+     {
+      "function": {
+       "description": "run",
+       "name": "terminal",
+       "parameters": {
+        "properties": {
+         "command": {
+          "type": "string"
+         },
+         "is_input": {
+          "type": "boolean"
+         },
+         "reset": {
+          "type": "boolean"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "timeout": {
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "edit",
+       "name": "file_editor",
+       "parameters": {
+        "properties": {
+         "command": {
+          "enum": [
+           "view",
+           "create",
+           "str_replace",
+           "insert",
+           "undo_edit"
+          ],
+          "type": "string"
+         },
+         "path": {
+          "type": "string"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "view_range": {
+          "anyOf": [
+           {
+            "items": {
+             "type": "integer"
+            },
+            "type": "array"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "path",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "done",
+       "name": "finish",
+       "parameters": {
+        "properties": {
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "message"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     }
+    ]
+   },
+   "text": "Reasoning without close then a call <tool_call>\n<function=terminal>\n<parameter=command>\npwd\n</parameter>\n</function>\n</tool_call>",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"tool_calls\":[{\"id\":\"chatcmpl-tool-e39639be7a605a91\",\"type\":\"function\",\"function\":{\"name\":\"terminal\",\"arguments\":\"{\\\"command\\\": \\\"pwd\\\"}\"}}],\"reasoning\":\"Reasoning without close then a call\"},\"logprobs\":null,\"finish_reason\":\"tool_calls\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  },
+  {
+   "request": {
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m"
+   },
+   "text": "Reasoning without close then a call <tool_call>\n<function=terminal>\n<parameter=command>\npwd\n</parameter>\n</function>\n</tool_call>",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"reasoning\":\"Reasoning without close then a call\"},\"logprobs\":null,\"finish_reason\":\"stop\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  },
+  {
+   "request": {
+    "chat_template_kwargs": {
+     "enable_thinking": true
+    },
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m",
+    "tool_choice": "auto",
+    "tools": [
+     {
+      "function": {
+       "description": "run",
+       "name": "terminal",
+       "parameters": {
+        "properties": {
+         "command": {
+          "type": "string"
+         },
+         "is_input": {
+          "type": "boolean"
+         },
+         "reset": {
+          "type": "boolean"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "timeout": {
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "edit",
+       "name": "file_editor",
+       "parameters": {
+        "properties": {
+         "command": {
+          "enum": [
+           "view",
+           "create",
+           "str_replace",
+           "insert",
+           "undo_edit"
+          ],
+          "type": "string"
+         },
+         "path": {
+          "type": "string"
+         },
+         "security_risk": {
+          "enum": [
+           "LOW",
+           "MEDIUM",
+           "HIGH"
+          ],
+          "type": "string"
+         },
+         "view_range": {
+          "anyOf": [
+           {
+            "items": {
+             "type": "integer"
+            },
+            "type": "array"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "command",
+         "path",
+         "security_risk"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     },
+     {
+      "function": {
+       "description": "done",
+       "name": "finish",
+       "parameters": {
+        "properties": {
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "message"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "function"
+     }
+    ]
+   },
+   "text": "Unicode reasoning \u00e9\u4e2d\n</think>\n\n{\"analysis\": \"\u00e9\", \"plan\": \"x\", \"commands\": [], \"task_complete\": true}",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\\n\\n{\\\"analysis\\\": \\\"\u00e9\\\", \\\"plan\\\": \\\"x\\\", \\\"commands\\\": [], \\\"task_complete\\\": true}\",\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"reasoning\":\"Unicode reasoning \u00e9\u4e2d\"},\"logprobs\":null,\"finish_reason\":\"stop\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  },
+  {
+   "request": {
+    "messages": [
+     {
+      "content": "x",
+      "role": "user"
+     }
+    ],
+    "model": "m"
+   },
+   "text": "Unicode reasoning \u00e9\u4e2d\n</think>\n\n{\"analysis\": \"\u00e9\", \"plan\": \"x\", \"commands\": [], \"task_complete\": true}",
+   "vllm_body": "{\"id\":\"chatcmpl-fixed\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"served\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\\n\\n{\\\"analysis\\\": \\\"\u00e9\\\", \\\"plan\\\": \\\"x\\\", \\\"commands\\\": [], \\\"task_complete\\\": true}\",\"refusal\":null,\"annotations\":null,\"audio\":null,\"function_call\":null,\"reasoning\":\"Unicode reasoning \u00e9\u4e2d\"},\"logprobs\":null,\"finish_reason\":\"stop\",\"stop_reason\":null,\"token_ids\":null,\"routed_experts\":null}],\"service_tier\":null,\"system_fingerprint\":null,\"usage\":{\"prompt_tokens\":11,\"total_tokens\":18,\"completion_tokens\":7,\"prompt_tokens_details\":null},\"prompt_logprobs\":null,\"prompt_token_ids\":null,\"prompt_text\":null,\"kv_transfer_params\":null,\"ec_transfer_params\":null,\"metrics\":null}"
+  }
+ ],
+ "mismatches": [],
+ "tokenizer": "tokenizer-a9904d24",
+ "vllm_version": "0.26.0"
+}

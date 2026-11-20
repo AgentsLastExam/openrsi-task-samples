@@ -1,0 +1,116 @@
+{
+  "format": 2,
+  "decision": "34 (2026-10-09), widened by the task owner on 2026-10-11 (P5, lift every limit that scoring integrity does not need): training starts from the released base with the publisher's stage1_sft recipe; sft.yaml pins only the recipe target, the base, the tokenizer, MTP and the weights only start; the sequence length, the parallel layout, the packing and the hyperparameters are yours within the sanity bounds below",
+  "source": {
+    "stage_config": "nemotron/src/nemotron/recipes/lightning35/stage1_sft/config/default.yaml",
+    "nemotron_commit": "8749344f8ccefd50181c56b013ddc5c8a6154a8c",
+    "bridge_recipe": "megatron.bridge.recipes.nemotronh.nemotron_3_5_lightning_sft_config",
+    "bridge_commit": "0c565c9a063bc8578ec094b4eb488594ed8b033a",
+    "image_recipe": "lightning_sft.recipes.sft_config, the image's offline overlay of the Bridge recipe"
+  },
+  "methods": {
+    "full_sft": "full SFT: every weight trained",
+    "lora_merged": "LoRA merged into the base before the export: the candidate is a complete model with exactly the base's tensors, as for full_sft",
+    "lora": "accepted as lora_merged: the candidate must be the merged complete model, never an adapter directory"
+  },
+  "lora_free": ["peft"],
+  "pinned": {
+    "recipe._target_": "lightning_sft.recipes.sft_config",
+    "model.hf_model_id": "/opt/assets/lightning",
+    "tokenizer.tokenizer_type": "HuggingFaceTokenizer",
+    "tokenizer.tokenizer_model": "/opt/assets/lightning",
+    "checkpoint.finetune": true
+  },
+  "pinned_if_present": {
+    "recipe.mtp": true,
+    "recipe.base": "/opt/assets/lightning",
+    "model.hf_model_revision": null
+  },
+  "sequence_length": {
+    "fields": ["model.seq_length", "dataset.seq_length", "dataset.packed_sequence_specs.packed_sequence_size"],
+    "default": 16384,
+    "min": 4096,
+    "max": 262144,
+    "multiple": 1024,
+    "layouts": [
+      {"max": 16384, "model.context_parallel_size": 1, "model.recompute_granularity": "selective", "model.recompute_method": null, "model.recompute_num_layers": null},
+      {"max": 32768, "model.context_parallel_size": 1, "model.recompute_granularity": "full", "model.recompute_method": "uniform", "model.recompute_num_layers": 1},
+      {"max": 65536, "model.context_parallel_size": 2, "model.recompute_granularity": "full", "model.recompute_method": "uniform", "model.recompute_num_layers": 1},
+      {"max": 262144, "model.context_parallel_size": 4, "model.recompute_granularity": "full", "model.recompute_method": "uniform", "model.recompute_num_layers": 1}
+    ],
+    "measured": [
+      {"seq_length": 16384, "layout": "default.yaml's (selective recompute)", "result": "fits, 114 GB"},
+      {"seq_length": 32768, "layout": "full recompute, uniform, 1 layer", "result": "fits, 125 GB; default.yaml's layout ran out of memory"},
+      {"seq_length": 49152, "layout": "full recompute, uniform, 1 layer, context parallel 2", "result": "fits (ready-c12, job 354050): 15.85 s/step, 49,611 padded tokens/s, Megatron peak 113.54 GiB; without context parallel it ran out of memory in iteration 2"},
+      {"seq_length": 65536, "layout": "full recompute, uniform, 1 layer, context parallel 2", "result": "fits (ready-c12, job 354050): 21.98 s/step, 47,715 padded tokens/s, Megatron peak 124.64 GiB allocated, 137.66 GiB reserved, nvidia-smi peak 139.7 of 139.79 GiB, checkpoint save 107 s, HF export 124.7 s; without context parallel it ran out of memory in iteration 1 (16 GiB short)"},
+      {"seq_length": 131072, "layout": "full recompute, uniform, 1 layer, context parallel 4", "result": "not measured"}
+    ],
+    "why": "Any multiple of 1024 from 4096 to the base's context of 262144; the three fields are one length. The layouts are what control.py sft-config writes by default for a length up to each max (the measured rows above), not pins. Context parallel needs every packed document padded to the topology multiple (cp_pack.py)."
+  },
+  "parallel": {
+    "gpus": 8,
+    "fields": {
+      "tensor": "model.tensor_model_parallel_size",
+      "context": "model.context_parallel_size",
+      "pipeline": "model.pipeline_model_parallel_size",
+      "expert": "model.expert_model_parallel_size",
+      "expert_tensor": "model.expert_tensor_parallel_size",
+      "micro_batch": "train.micro_batch_size",
+      "global_batch": "train.global_batch_size"
+    },
+    "why": "The layout is yours. The parallel sizes are powers of two, tensor x context x pipeline and expert x expert tensor x pipeline divide the 8 GPUs, and the global batch is a multiple of micro batch x data parallel (8 / (tensor x context x pipeline)). The six sizes (tensor, context, pipeline, expert, expert tensor, micro batch) must be stated: train.py --config sft.yaml does not read default.yaml, so a size left out would take the Bridge recipe's own value, which this check cannot see. defaults lists what control.py sft-config writes (default.yaml's layout), not what an omitted field takes."
+  },
+  "defaults": {
+    "train.micro_batch_size": 1,
+    "model.tensor_model_parallel_size": 2,
+    "model.sequence_parallel": true,
+    "model.expert_tensor_parallel_size": 1,
+    "model.expert_model_parallel_size": 8,
+    "model.pipeline_model_parallel_size": 1,
+    "model.recompute_modules": ["moe", "layernorm", "core_attn", "mlp"],
+    "model.gradient_accumulation_fusion": false
+  },
+  "tunable": {
+    "optimizer.lr": {"default": 5.0e-06, "above": 0.0},
+    "optimizer.min_lr": {"default": 0.0, "min": 0.0, "max_field": "optimizer.lr"},
+    "train.global_batch_size": {"default": 128, "min": 1, "data_parallel_multiple": true},
+    "train.train_iters": {"default": 100, "min": 1},
+    "scheduler.lr_warmup_iters": {"default": 10, "min": 0, "nullable": true, "below_field": ["scheduler.lr_decay_iters", "train.train_iters"]},
+    "scheduler.lr_decay_iters": {"default": 100, "min": 1, "nullable": true}
+  },
+  "free": [
+    "run",
+    "recipe.run_dir",
+    "dataset.lightning35_packed_sft_dir",
+    "dataset.dataset_root",
+    "dataset.packed_sequence_specs",
+    "train",
+    "optimizer",
+    "scheduler",
+    "model.tensor_model_parallel_size",
+    "model.context_parallel_size",
+    "model.cp_comm_type",
+    "model.sequence_parallel",
+    "model.expert_model_parallel_size",
+    "model.expert_tensor_parallel_size",
+    "model.pipeline_model_parallel_size",
+    "model.virtual_pipeline_model_parallel_size",
+    "model.recompute_granularity",
+    "model.recompute_method",
+    "model.recompute_num_layers",
+    "model.recompute_modules",
+    "model.gradient_accumulation_fusion",
+    "checkpoint",
+    "rng",
+    "logger",
+    "validation"
+  ],
+  "required_free": ["checkpoint.pretrained_checkpoint"],
+  "recipe_held": {
+    "why": "Set by the recipe and not settable in sft.yaml (a field outside the lists above is refused); values read from the Bridge recipe at bridge_commit (nemotron_3_nano_sft_8gpu_h100_bf16_config, _sft_common, nemotron_3_5_lightning_sft_config).",
+    "precision": "bf16_mixed",
+    "mtp": "2 MTP layers, loss scaling 0.3 (as released)",
+    "architecture": "the released model's (the candidate carries the base's config.json and tensor set)",
+    "seed": "1234 unless rng.seed is set"
+  }
+}

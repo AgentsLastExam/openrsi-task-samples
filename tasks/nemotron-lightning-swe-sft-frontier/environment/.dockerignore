@@ -1,0 +1,7 @@
+# Bytecode is never baked into the task image (it would also change the build
+# authority of /opt/task-tools). podman and docker honor this file; Apptainer
+# cannot exclude files, so `tools/build.py apptainer-def` refuses a context that
+# holds anything matched here, and `tools/build.py check-context` reports it.
+**/__pycache__
+**/*.pyc
+**/*.pyo

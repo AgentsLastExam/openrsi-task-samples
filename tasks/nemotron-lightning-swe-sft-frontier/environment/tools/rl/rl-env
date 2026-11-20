@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run a command in the RL stack's environment (V3_PLAN.md, WP-v3-2): the rl venv first on PATH,
+# so python3, ray and harbor are the stack's; MILES_DIR, MEGATRON_DIR and AES_ROOT name the pinned
+# trees that AutoEnvScaling's Miles launcher reads; CUDA_HOME is the image's Work CUDA toolkit
+# (SGLang and FlashInfer compile some kernels at first use). The image sets no environment of its
+# own, so nothing changes unless a command runs through this file.
+#   /opt/task-tools/rl/rl-env python3 -c 'import miles'
+set -euo pipefail
+[ $# -gt 0 ] || { echo "usage: rl-env COMMAND [ARG...]" >&2; exit 2; }
+export PATH="/opt/venvs/rl/bin:${PATH:-/usr/bin:/bin}"
+export MILES_DIR=/opt/rl/miles MEGATRON_DIR=/opt/rl/Megatron-LM AES_ROOT=/opt/rl/autoenvscaling
+export CUDA_HOME=/opt/cuda-work
+exec "$@"

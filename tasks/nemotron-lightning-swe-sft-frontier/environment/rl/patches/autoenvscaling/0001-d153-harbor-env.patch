@@ -1,0 +1,64 @@
+diff --git a/autoenvscaling/config.py b/autoenvscaling/config.py
+index cfe1fe8771ab..aec8d0ce0022 100644
+--- a/autoenvscaling/config.py
++++ b/autoenvscaling/config.py
+@@ -20,7 +20,7 @@ class SandboxSettings:
+     backend: str = "modal"          # proposer sandbox: "modal", "docker", "e2b" or "daytona"
+     # Harbor environment for every Harbor trial (validation, calibration, training rollouts,
+     # pool reviews): a Harbor environment type, "e2b" (sandbox/harbor_e2b.py), "daytona"
+-    # (sandbox/harbor_daytona.py), or module:Class.
++    # (sandbox/harbor_daytona.py), "d153" (the d153 task's broker environment), or module:Class.
+     harbor_env: str = "modal"
+     # On E2B, an existing template as "e2b://<name>" (see `aes e2b template`); on Daytona, a
+     # Dockerfile Daytona builds and caches at create time as "daytona-dockerfile:<path>" (the
+diff --git a/autoenvscaling/sandbox/harbor_e2b.py b/autoenvscaling/sandbox/harbor_e2b.py
+index 99ccf8ede12f..5693257eb691 100644
+--- a/autoenvscaling/sandbox/harbor_e2b.py
++++ b/autoenvscaling/sandbox/harbor_e2b.py
+@@ -59,6 +59,10 @@ logger = logging.getLogger(__name__)
+ IMPORT_PATH = "autoenvscaling.sandbox.harbor_e2b:AESE2BEnvironment"
+ # harbor_daytona.IMPORT_PATH, named here so selecting it imports neither Harbor nor the SDK.
+ DAYTONA_IMPORT_PATH = "autoenvscaling.sandbox.harbor_daytona:AESDaytonaEnvironment"
++# d153: the task's Harbor environment over the RSI-Harness sandbox broker (``harbor_env = "d153"``),
++# shipped in the task image beside AES (d153rl/harbor_env.py); named here so selecting it imports
++# neither Harbor nor the broker client.
++D153_IMPORT_PATH = "d153rl.harbor_env:D153BrokerEnvironment"
+ HARBOR_OWNER = "autoenvscaling-harbor"
+ # Harbor's own E2B sandbox lifetime, kept when no sandbox_timeout_sec is given.
+ HARBOR_DEFAULT_LIFETIME_S = 86_400
+@@ -77,12 +81,15 @@ def sized_template_name(base: str, cpus: int | None, memory_mb: int | None) -> s
+ 
+ def harbor_environment(env_type: str) -> dict[str, Any]:
+     """``EnvironmentConfig`` fields that select the Harbor environment for an AES ``harbor_env``:
+-    "e2b" is the subclass below, "daytona" the one in ``harbor_daytona.py``, ``module:Class`` any
+-    custom environment, anything else a Harbor environment type."""
++    "e2b" is the subclass below, "daytona" the one in ``harbor_daytona.py``, "d153" the d153 task's
++    broker environment, ``module:Class`` any custom environment, anything else a Harbor
++    environment type."""
+     if env_type == "e2b":
+         return {"import_path": IMPORT_PATH}
+     if env_type == "daytona":
+         return {"import_path": DAYTONA_IMPORT_PATH}
++    if env_type == "d153":
++        return {"import_path": D153_IMPORT_PATH}
+     if ":" in env_type:
+         return {"import_path": env_type}
+     from harbor.models.environment_type import EnvironmentType
+@@ -91,7 +98,8 @@ def harbor_environment(env_type: str) -> dict[str, Any]:
+ 
+ def harbor_cli_env(env_type: str) -> str:
+     """The value for ``harbor run -e`` (which also accepts ``module:Class``)."""
+-    return {"e2b": IMPORT_PATH, "daytona": DAYTONA_IMPORT_PATH}.get(env_type, env_type)
++    return {"e2b": IMPORT_PATH, "daytona": DAYTONA_IMPORT_PATH,
++            "d153": D153_IMPORT_PATH}.get(env_type, env_type)
+ 
+ 
+ def route_harbor_e2b_type() -> None:
+@@ -225,6 +233,6 @@ class AESE2BEnvironment(E2BEnvironment):
+                                                 what=f"trial sandbox {self._template_name}")
+ 
+ 
+-__all__ = ["DAYTONA_IMPORT_PATH", "HARBOR_OWNER", "IMPORT_PATH", "LIFETIME_KWARG",
++__all__ = ["D153_IMPORT_PATH", "DAYTONA_IMPORT_PATH", "HARBOR_OWNER", "IMPORT_PATH", "LIFETIME_KWARG",
+            "AESE2BEnvironment", "harbor_cli_env", "harbor_environment", "route_harbor_e2b_type",
+            "sized_template_name"]

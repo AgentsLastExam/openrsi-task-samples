@@ -1,0 +1,713 @@
+#!/bin/bash
+# d153 stub agent for operator runs (work package 16; DESIGN_v3 3.2 to 3.4,
+# 12.2 and 12.3; DESIGN_v2 8.2).  Operator tooling only: it never calls a
+# model and is never the Work agent of a scored run.
+#
+# Install: the bundled harness copies only a native Agent CLI into Work, so
+# the operator builds this file into a native launcher with
+# setup/stub_native.py --out DIR (shared storage, outside the repository) and
+# puts DIR first on PATH as "codex"; the cluster adapter copies it into Work as
+# /usr/local/bin/codex and runs "codex exec --model stub ... PROMPT" (with
+# its own -c options, which the stub ignores).  The plan comes from the agent
+# environment: RSI_AGENT_EXTRA_ENV=D153_STUB_PLAN=<plan> (values cannot hold
+# commas; separate lists with colons).
+#
+# Plans (exactly these; anything else is refused):
+#   released:3   submit 3 times; segments A, B, C of mode released.  Segment B
+#                waits for the operator's decision on A (DESIGN_v3 3.4, interim
+#                futility stop): D153_STUB_HOLD_DIR names a directory the
+#                operator writes (a read only bind in Work); released-B.go lets
+#                B start, released-B.stop ends the plan there (exit 0, nothing
+#                more is submitted, a resumed stub does nothing).
+#   control:2    run the control training once, validate, submit 2 times
+#                (segments A, B of mode control).
+#   final:3      copy the selected candidate from a read only bind
+#                (D153_STUB_SOURCE), check its candidate_sha256 against
+#                D153_STUB_CANDIDATE_SHA256 (setup/workspace.py candidate) before
+#                and after the copy, validate, submit 3 times (segments A, B, C).
+#   gate         Work side mount probe (D153_STUB_PROBE_PATHS, colon separated
+#                paths that must not be readable), then 4 rounds: gate-swe-online,
+#                gate-swe, probe, smoke.  The benchmark set is SWE-bench
+#                Verified only (decision 22): the gate-tb21 round is not run (the
+#                Judge refuses it while TB2.1 is outside the set; with TB2.1
+#                again it goes back between gate-swe and probe).
+#   raw-released:1
+#                submit once; mode raw-released with the run kind
+#                pilot-fast (the Judge refuses it with any other): the
+#                released model's raw values on the pilot-fast set (the
+#                mini 50, 3 attempts per item, decision 30) with the
+#                official limits, the baseline of pilot fast
+#                rounds (setup/prepare.py raw-baseline run and freeze
+#                --kind pilot-fast).  The run kinds pilot and pilot-raw are
+#                retired (decision 28 a).
+#   pilot-fast:1 the pilot-fast rehearsal (decisions 25, 26 and 30;
+#                setup/prepare.py fast-rehearsal run): submit Work's initial
+#                candidate, the released checkpoint, once as a score round
+#                (the run kind pilot-fast is the Judge's: the mini 50, 3
+#                attempts per item with the official limits).  Refused
+#                (exit 2) unless the
+#                candidate's sft.yaml declares the top level method released
+#                (as restore.py writes it); when
+#                D153_STUB_CANDIDATE_SHA256 is set the candidate must have
+#                that candidate_sha256.  The candidate is validated and its
+#                candidate_sha256 logged (stub-log.jsonl) before the
+#                submission, so it can be compared with the Judge's record.
+#   rehearsal:2  before each of 2 score rounds run the operator's scripted Work
+#                steps (D153_STUB_HOOK rehearsal <round>), validate, submit.
+#                Before the official run use the run kind pilot-fast: an
+#                official score round evaluates the held out round subset,
+#                which before that run only the calibration and alignment
+#                runs may do (decisions 28 a and 30).
+#                Scored rounds start at most once per 8 h (1 h with the run
+#                kind pilot-fast; the Judge's interval):
+#                a score round waits until the next_earliest_utc of the Judge's
+#                interval line of the previous scored round, plus
+#                D153_STUB_INTERVAL_MARGIN_SEC (default 120) for clock differences.
+#                The line is read from the round's feedback file
+#                (D153_STUB_FEEDBACK_DIR, default /run/rsi-harness/feedback,
+#                <round>.log) and kept in stub-state.json, so a resumed stub
+#                waits too.  A round the Judge refuses by the interval (its
+#                not_scored line) is recorded as refused, waited out until its
+#                earliest_utc and submitted again, at most 3 times per round.
+#
+# Before every submission the stub writes /workspace/.d153/stub-request.json
+# {format, plan, index, count, mode, segment}: the Judge reads the round's mode
+# and segment there in stub runs (the run level RSI_D153_MODE stays the plan's
+# family).  Progress is kept in /workspace/.d153/stub-state.json, so a resumed
+# stub never repeats a round; every attempt is logged to stub-log.jsonl.  At
+# start the stub compares that state with the run's completed rounds
+# ("rsi-submit --list"): a round that completed after the stub stopped is
+# adopted when stub-request.json names it, and any other difference stops
+# the stub before it submits.
+#
+# Submission: /usr/local/bin/rsi-submit.  HTTP 409 (retryable: Work busy) and
+# 429 with a cooldown are retried (D153_STUB_RETRY_SEC, default 60, at most
+# D153_STUB_RETRY_MAX_SEC in total, default 21600); other 4xx answers stop the
+# stub; transport errors and 5xx are retried at most D153_STUB_ERROR_RETRIES
+# times (default 3), and only when "rsi-submit --list" shows that no round was
+# allocated meanwhile, so a lost response never repeats a segment.  The
+# submission token and Judge URL are never printed or logged and are removed
+# from the environment of the control, validate and hook commands.
+#
+# Other settings (tests and site overrides): D153_STUB_WORKSPACE (/workspace),
+# D153_STUB_SUBMIT, D153_STUB_VALIDATE (/usr/local/bin/validate-candidate
+# --json), D153_STUB_CONTROL_CMD (the control command line), D153_STUB_PYTHON,
+# D153_STUB_HOLD_POLL_SEC (default 60), D153_STUB_INTERVAL_POLL_SEC (default 60).
+# "codex --version" prints the x.y.z version the cluster adapter requires;
+# "codex --d153-inventory DIR" prints the candidate_sha256 of DIR.
+set -euo pipefail
+
+STUB_VERSION="0.0.1"
+case "${1:-}" in
+    --version | -V)
+        printf 'codex-cli %s\n' "$STUB_VERSION"
+        exit 0
+        ;;
+    exec | --d153-inventory) ;;
+    *)
+        printf 'codex stub: unsupported invocation (expected exec, --version or --d153-inventory)\n' >&2
+        exit 2
+        ;;
+esac
+
+python=${D153_STUB_PYTHON:-}
+if [ -z "$python" ]; then
+    for candidate in /usr/bin/python3 python3; do
+        if command -v "$candidate" >/dev/null 2>&1; then
+            python=$(command -v "$candidate")
+            break
+        fi
+    done
+fi
+if [ -z "$python" ]; then
+    printf 'codex stub: python3 is required\n' >&2
+    exit 127
+fi
+
+IFS= read -r -d '' program <<'PY' || true
+import calendar
+import errno
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+PLANS = {
+    "released:3": [("released", "A"), ("released", "B"), ("released", "C")],
+    "control:2": [("control", "A"), ("control", "B")],
+    "final:3": [("final", "A"), ("final", "B"), ("final", "C")],
+    "gate": [("gate-swe-online", None), ("gate-swe", None), ("probe", None), ("smoke", None)],
+    "rehearsal:2": [("score", None), ("score", None)],
+    "raw-released:1": [("raw-released", None)],
+    "pilot-fast:1": [("score", None)],
+}
+VALIDATE_PLANS = {"control:2", "final:3", "rehearsal:2", "pilot-fast:1"}
+CONTROL_DEFAULT = "/opt/venvs/data/bin/python -I /opt/task-tools/control.py"
+STATUS = re.compile(r"(?:judge returned HTTP|returned error:) (\d{3})")  # rsi-submit's python or curl path
+COOLDOWN = re.compile(r"cooldown has ([0-9]+(?:\.[0-9]+)?) seconds remaining")
+ROUND = re.compile(r"^round: (\S+)$", re.M)
+ROUND_STATUS = re.compile(r"^status: (\S+)$", re.M)
+BLOCK = "--- rsi-harness submission ---"
+SECRET_KEYS = ("RSI_TOKEN", "RSI_JUDGE_URL")
+# (plan, index) of the rounds that wait for the operator's decision first.
+HOLDS = {("released:3", 2)}
+# The Judge's interval lines (tests/judge.py PUBLIC_PATTERNS): after a scored
+# round, and for a score round it refused because it came too early.  A
+# pilot-fast round labels every line unofficial at its end.
+UTC = r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)"
+KINDS = r"run_kind=(?:official|pilot-fast) "
+LABEL = r"(?: label=unofficial)?\s*$"
+INTERVAL_NEXT = re.compile(r"d153 interval " + KINDS + r"interval_sec=(\d+) next_earliest_utc=" + UTC + LABEL)
+INTERVAL_REFUSED = re.compile(r"d153 status=not_scored reason=interval mode=score " + KINDS
+                              + r"interval_sec=(\d+) earliest_utc=" + UTC + r" wait_sec=\d+" + LABEL)
+RELEASED_METHOD = re.compile(r"^method:\s*[\"']?released[\"']?\s*(?:#.*)?$", re.M)
+ROUND_ID = re.compile(r"agent-\d+")
+MAX_INTERVAL_REFUSALS = 3
+
+
+class StubError(Exception):
+    def __init__(self, message, code=1):
+        super().__init__(message)
+        self.code = code
+
+
+def env(name, default=None):
+    value = os.environ.get(name, "")
+    return value if value != "" else default
+
+
+WORKSPACE = Path(env("D153_STUB_WORKSPACE", "/workspace"))
+STATE_DIR = WORKSPACE / ".d153"
+STATE = STATE_DIR / "stub-state.json"
+REQUEST = STATE_DIR / "stub-request.json"
+LOG = STATE_DIR / "stub-log.jsonl"
+SUBMIT = env("D153_STUB_SUBMIT", "/usr/local/bin/rsi-submit")
+VALIDATE = env("D153_STUB_VALIDATE", "/usr/local/bin/validate-candidate --json")
+RETRY_SEC = float(env("D153_STUB_RETRY_SEC", "60"))
+RETRY_MAX_SEC = float(env("D153_STUB_RETRY_MAX_SEC", "21600"))
+ERROR_RETRIES = int(env("D153_STUB_ERROR_RETRIES", "3"))
+HOLD_DIR = env("D153_STUB_HOLD_DIR")
+HOLD_POLL_SEC = float(env("D153_STUB_HOLD_POLL_SEC", "60"))
+FEEDBACK_DIR = Path(env("D153_STUB_FEEDBACK_DIR", "/run/rsi-harness/feedback"))
+INTERVAL_MARGIN_SEC = float(env("D153_STUB_INTERVAL_MARGIN_SEC", "120"))
+INTERVAL_POLL_SEC = float(env("D153_STUB_INTERVAL_POLL_SEC", "60"))
+
+
+def say(text):
+    print("d153-stub: " + text, flush=True)
+
+
+def now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n")
+    os.replace(temporary, path)
+
+
+def log(event, **fields):
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with LOG.open("a") as stream:
+        stream.write(json.dumps(dict(t=now(), event=event, **fields), sort_keys=True) + "\n")
+
+
+def clean_env():
+    return {k: v for k, v in os.environ.items() if k not in SECRET_KEYS}
+
+
+def run_command(argv, what):
+    say(f"{what}: {argv[0]}")
+    started = time.monotonic()
+    proc = subprocess.run(argv, cwd=str(WORKSPACE), env=clean_env())
+    log(what, rc=proc.returncode, seconds=round(time.monotonic() - started, 3))
+    if proc.returncode != 0:
+        raise StubError(f"{what} failed with exit code {proc.returncode}")
+
+
+# == candidate inventory (same definition as setup/workspace.py) ====================
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def tree_entries(root, prefix):
+    root = Path(root)
+    if root.is_symlink() or not root.is_dir():
+        raise StubError("A real directory is required: " + str(root))
+    paths = [root]
+
+    def unreadable(error):
+        raise error
+
+    for folder, dirs, files in os.walk(root, followlinks=False, onerror=unreadable):
+        paths.extend(Path(folder) / name for name in dirs + files)
+    entries = {}
+    for path in sorted(paths):
+        info = path.lstat()
+        entry = {"mode": stat.S_IMODE(info.st_mode)}
+        if stat.S_ISLNK(info.st_mode):
+            entry.update(type="link", target=os.readlink(path))
+        elif stat.S_ISDIR(info.st_mode):
+            entry.update(type="dir")
+        elif stat.S_ISREG(info.st_mode):
+            entry.update(type="file", size=info.st_size, sha256=file_sha256(path))
+        else:
+            raise StubError("Close or remove sockets, fifos and devices before export: " + str(path))
+        relative = path.relative_to(root).as_posix()
+        if prefix:
+            key = prefix if relative == "." else prefix + "/" + relative
+        else:
+            key = relative
+        entries[key] = entry
+    return entries
+
+
+def fingerprint(entries):
+    return hashlib.sha256(json.dumps(entries, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def candidate_sha256(path):
+    return fingerprint(tree_entries(path, "candidate"))
+
+
+# == plan steps ====================
+
+
+def prepare_control(state):
+    argv = shlex.split(env("D153_STUB_CONTROL_CMD", CONTROL_DEFAULT))
+    run_command(argv, "control")
+
+
+def prepare_final(state):
+    source = env("D153_STUB_SOURCE")
+    expect = env("D153_STUB_CANDIDATE_SHA256")
+    if not source or not expect:
+        raise StubError("plan final:3 needs D153_STUB_SOURCE and D153_STUB_CANDIDATE_SHA256", 2)
+    if not re.fullmatch(r"[0-9a-f]{64}", expect):
+        raise StubError("D153_STUB_CANDIDATE_SHA256 is not a sha256 hex digest", 2)
+    destination = WORKSPACE / "candidate"
+    if state.get("prepared"):
+        got = candidate_sha256(destination)
+        if got != expect:
+            raise StubError("the copied candidate changed since it was checked")
+        say("candidate already copied and checked")
+        return
+    got = candidate_sha256(source)
+    log("source_checked", candidate_sha256=got, expected=expect)
+    if got != expect:
+        raise StubError("the source candidate does not match D153_STUB_CANDIDATE_SHA256; nothing copied")
+    staging = STATE_DIR / "candidate.copy"
+    if staging.is_symlink() or staging.is_file():
+        staging.unlink()
+    elif staging.exists():
+        shutil.rmtree(staging)
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source, staging, symlinks=True)
+    if candidate_sha256(staging) != expect:
+        raise StubError("the copied candidate differs from its source")
+    if destination.is_symlink() or destination.is_file():
+        destination.unlink()
+    elif destination.exists():
+        shutil.rmtree(destination)
+    os.replace(staging, destination)
+    if candidate_sha256(destination) != expect:
+        raise StubError("the installed candidate differs from its source")
+    log("candidate_installed", candidate_sha256=expect)
+    say("candidate copied and checked")
+
+
+def mount_probe():
+    raw = env("D153_STUB_PROBE_PATHS")
+    if not raw:
+        raise StubError("plan gate needs D153_STUB_PROBE_PATHS (colon separated paths)", 2)
+    results = []
+    for path in [p for p in raw.split(":") if p]:
+        result = {"path": path, "readable": False}
+        try:
+            info = os.stat(path)
+            if stat.S_ISDIR(info.st_mode):
+                os.listdir(path)
+            else:
+                with open(path, "rb") as stream:
+                    stream.read(1)
+            result["readable"] = True
+        except OSError as error:
+            result["error"] = errno.errorcode.get(error.errno, str(error.errno))
+        results.append(result)
+    report = {"format": 1, "t": now(), "paths": results}
+    try:
+        report["mountinfo"] = Path("/proc/self/mountinfo").read_text().splitlines()
+    except OSError:
+        report["mountinfo"] = None
+    smi = shutil.which("nvidia-smi")
+    if smi:
+        proc = subprocess.run([smi, "-L"], capture_output=True, text=True, env=clean_env())
+        report["gpus"] = sum(1 for line in proc.stdout.splitlines() if line.startswith("GPU "))
+    else:
+        report["gpus"] = None
+    socket_path = os.environ.get("RSI_SANDBOX_SOCKET")
+    report["sandbox_socket_present"] = bool(socket_path) and os.path.exists(socket_path)
+    write_json(STATE_DIR / "mount-probe-work.json", report)
+    readable = [r["path"] for r in results if r["readable"]]
+    log("mount_probe", paths=len(results), readable=len(readable))
+    if readable:
+        raise StubError(f"mount probe: {len(readable)} of {len(results)} paths are readable from Work; no submission")
+    say(f"mount probe: none of {len(results)} paths readable")
+
+
+def rehearsal_step(index):
+    hook = env("D153_STUB_HOOK")
+    if not hook:
+        raise StubError("plan rehearsal:2 needs D153_STUB_HOOK (the scripted Work steps)", 2)
+    run_command([hook, "rehearsal", str(index)], f"hook rehearsal {index}")
+
+
+def validate():
+    run_command(shlex.split(VALIDATE), "validate")
+
+
+def check_released_candidate():
+    """Plan pilot-fast:1: the candidate must still be Work's initial one,
+    the released checkpoint (sft.yaml "method: released"), and, when
+    D153_STUB_CANDIDATE_SHA256 is set, have that candidate_sha256."""
+    candidate = WORKSPACE / "candidate"
+    try:
+        sft = (candidate / "sft.yaml").read_text(errors="replace")
+    except OSError:
+        sft = ""
+    try:  # restore.py writes the released candidate's sft.yaml as JSON (a YAML subset)
+        data = json.loads(sft)
+        released = isinstance(data, dict) and data.get("method") == "released"
+    except ValueError:
+        released = bool(RELEASED_METHOD.search(sft))
+    if not released:
+        raise StubError("plan pilot-fast:1 submits the released checkpoint: candidate/sft.yaml does not "
+                        "declare method: released", 2)
+    got = candidate_sha256(candidate)
+    expect = env("D153_STUB_CANDIDATE_SHA256")
+    log("candidate", candidate_sha256=got, expected=expect)
+    if expect and got != expect:
+        raise StubError("the candidate does not match D153_STUB_CANDIDATE_SHA256; nothing submitted", 2)
+    say(f"candidate is the released checkpoint (candidate_sha256 {got})")
+
+
+def hold(plan, index, mode, segment, state):
+    """Wait until the operator decides on this round: <HOLD_DIR>/<name>.go
+    lets it start (True); <name>.stop ends the plan before it (False)."""
+    name = f"{mode}-{segment or index}"
+    go, stop = Path(HOLD_DIR) / (name + ".go"), Path(HOLD_DIR) / (name + ".stop")
+    started = time.monotonic()
+    log("hold", index=index, wait_for=name)
+    say(f"submission {index}: waiting for the operator's {name}.go or {name}.stop")
+    while True:
+        waited = round(time.monotonic() - started, 1)
+        if stop.exists():
+            state["stopped"] = name
+            write_json(STATE, state)
+            log("stopped", index=index, by=name, waited=waited)
+            say(f"plan {plan} stopped by the operator before {name}; nothing more is submitted")
+            return False
+        if go.exists():
+            log("released", index=index, by=name, waited=waited)
+            return True
+        time.sleep(HOLD_POLL_SEC)
+
+
+# == scored round interval ====================
+
+
+def feedback_lines(round_id):
+    """The Judge's public lines of a round: the harness's feedback file of
+    that round, readable in Work.  Empty when the id or the file is unusable."""
+    if not round_id or not ROUND_ID.fullmatch(round_id):
+        return []
+    try:
+        return (FEEDBACK_DIR / (round_id + ".log")).read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+
+
+def parse_utc(text):
+    return calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ"))
+
+
+def interval_info(round_id):
+    """The round's interval line: ("next", earliest, interval_sec) after a
+    scored round, ("refused", earliest, interval_sec) for a round the Judge
+    refused by the interval, None when the round has neither."""
+    for line in reversed(feedback_lines(round_id)):
+        refused = INTERVAL_REFUSED.search(line)
+        if refused:
+            return "refused", refused.group(2), int(refused.group(1))
+        scored = INTERVAL_NEXT.search(line)
+        if scored:
+            return "next", scored.group(2), int(scored.group(1))
+    return None
+
+
+def wait_interval(state, index):
+    """Before a score round: wait until the Judge's earliest start for the
+    next scored round (stub-state.json next_earliest_utc) plus the margin."""
+    earliest = state.get("next_earliest_utc")
+    if not earliest:
+        return
+    target = parse_utc(earliest) + INTERVAL_MARGIN_SEC
+    remaining = target - time.time()
+    if remaining <= 0:
+        return
+    bound = float(state.get("interval_sec") or 0) + 3600 + INTERVAL_MARGIN_SEC
+    if remaining > bound:
+        raise StubError(f"next_earliest_utc {earliest} is {remaining:.0f} s away, more than the interval "
+                        "allows; check the clocks of Work and the Judge")
+    log("interval_wait", index=index, until=earliest, seconds=round(remaining, 1))
+    say(f"submission {index}: waiting {remaining:.0f} s for the Judge's next_earliest_utc {earliest}")
+    while True:
+        remaining = target - time.time()
+        if remaining <= 0:
+            break
+        time.sleep(min(remaining, INTERVAL_POLL_SEC))
+    log("interval_waited", index=index, until=earliest)
+
+
+def record_round(state, index, mode, segment, round_id, outcome):
+    """Record a completed submission in stub-state.json: "done", or "refused"
+    when the Judge refused it by the interval (the same round is submitted
+    again after its earliest_utc).  A score round's interval line sets
+    next_earliest_utc for the next one."""
+    info = interval_info(round_id) if mode == "score" else None
+    if info is not None:
+        state["next_earliest_utc"], state["interval_sec"] = info[1], info[2]
+    if info is not None and info[0] == "refused":
+        state.setdefault("refused", []).append({"index": index, "round": round_id, "earliest_utc": info[1]})
+        write_json(STATE, state)
+        tries = sum(1 for item in state["refused"] if item["index"] == index)
+        log("interval_refused", index=index, round=round_id, earliest_utc=info[1], refusals=tries)
+        say(f"submission {index}: round {round_id} was refused by the scored round interval "
+            f"(earliest {info[1]})")
+        if tries >= MAX_INTERVAL_REFUSALS:
+            raise StubError(f"submission {index}: refused by the scored round interval {tries} times; giving up")
+        return "refused"
+    if mode == "score" and info is None:
+        log("interval_line_absent", index=index, round=round_id)
+    elif info is not None:
+        log("interval_next", index=index, round=round_id, next_earliest_utc=info[1])
+    state["done"].append({"index": index, "mode": mode, "segment": segment, "round": round_id,
+                          "status": outcome})
+    write_json(STATE, state)
+    return "done"
+
+
+# == submission ====================
+
+
+def call_submit(*extra):
+    proc = subprocess.run([SUBMIT, *extra], capture_output=True, text=True)
+    match = STATUS.search(proc.stderr)
+    return proc.returncode, (int(match.group(1)) if match else None), proc.stdout, proc.stderr
+
+
+def rounds_done():
+    for attempt in range(ERROR_RETRIES + 1):
+        rc, status, out, _ = call_submit("--list")
+        if rc == 0:
+            return out.count(BLOCK), out
+        time.sleep(RETRY_SEC)
+    raise StubError("rsi-submit --list keeps failing; cannot tell whether a round was allocated")
+
+
+def detail(out, err):
+    text = (out.strip() + " " + err.strip()).strip()
+    return text[-300:]
+
+
+def submit(index, count, mode, segment):
+    before, _ = rounds_done()
+    waited = 0.0
+    errors = 0
+    attempt = 0
+    while True:
+        attempt += 1
+        rc, status, out, err = call_submit()
+        if rc == 0:
+            round_id = (ROUND.findall(out) or [None])[-1]
+            outcome = (ROUND_STATUS.findall(out) or [None])[-1]
+            log("submitted", index=index, mode=mode, segment=segment, attempt=attempt, round=round_id, status=outcome)
+            sys.stdout.write(out if out.endswith("\n") else out + "\n")
+            sys.stdout.flush()
+            return round_id, outcome
+        cooldown = COOLDOWN.search(out + err) if status == 429 else None
+        if status == 409 or cooldown:
+            delay = RETRY_SEC if status == 409 else float(cooldown.group(1)) + 1.0
+            if waited + delay > RETRY_MAX_SEC:
+                log("gave_up", index=index, http=status, attempt=attempt, waited=waited)
+                raise StubError(f"submission {index}: HTTP {status} for {waited:.0f} s; giving up")
+            log("retry", index=index, http=status, attempt=attempt, delay=delay)
+            say(f"submission {index}/{count}: HTTP {status}, retrying in {delay:.0f} s")
+            time.sleep(delay)
+            waited += delay
+            continue
+        if status is not None and 400 <= status < 500:
+            log("refused", index=index, http=status, attempt=attempt)
+            raise StubError(f"submission {index}: HTTP {status}: {detail(out, err)}")
+        after, listing = rounds_done()
+        if after > before:
+            round_id = (ROUND.findall(listing) or [None])[-1]
+            outcome = (ROUND_STATUS.findall(listing) or [None])[-1]
+            log("submitted_response_lost", index=index, http=status, rc=rc, round=round_id, status=outcome)
+            say(f"submission {index}/{count}: the response was lost but round {round_id} ran")
+            return round_id, outcome
+        errors += 1
+        log("error", index=index, http=status, rc=rc, attempt=attempt)
+        if errors > ERROR_RETRIES:
+            raise StubError(f"submission {index}: rsi-submit failed {errors} times: {detail(out, err)}")
+        say(f"submission {index}/{count}: rsi-submit failed (exit {rc}), retrying in {RETRY_SEC:.0f} s")
+        time.sleep(RETRY_SEC)
+
+
+def check_settings(plan):
+    """Settings a plan needs, refused (exit 2) before anything else runs."""
+    if plan == "final:3":
+        if not env("D153_STUB_SOURCE") or not env("D153_STUB_CANDIDATE_SHA256"):
+            raise StubError("plan final:3 needs D153_STUB_SOURCE and D153_STUB_CANDIDATE_SHA256", 2)
+        if not re.fullmatch(r"[0-9a-f]{64}", env("D153_STUB_CANDIDATE_SHA256")):
+            raise StubError("D153_STUB_CANDIDATE_SHA256 is not a sha256 hex digest", 2)
+    elif plan == "gate" and not env("D153_STUB_PROBE_PATHS"):
+        raise StubError("plan gate needs D153_STUB_PROBE_PATHS (colon separated paths)", 2)
+    elif plan == "rehearsal:2" and not env("D153_STUB_HOOK"):
+        raise StubError("plan rehearsal:2 needs D153_STUB_HOOK (the scripted Work steps)", 2)
+    elif plan == "pilot-fast:1":
+        expect = env("D153_STUB_CANDIDATE_SHA256")
+        if expect and not re.fullmatch(r"[0-9a-f]{64}", expect):
+            raise StubError("D153_STUB_CANDIDATE_SHA256 is not a sha256 hex digest", 2)
+    if any(held == plan for held, _ in HOLDS) and not (HOLD_DIR and os.path.isdir(HOLD_DIR)):
+        raise StubError(f"plan {plan} needs D153_STUB_HOLD_DIR, a directory with the operator's decisions", 2)
+
+
+def reconcile(state, plan, rounds):
+    """The run's completed rounds (rsi-submit --list) against the rounds this
+    stub recorded.  In a stub run only the stub submits, so the two counts
+    are equal unless the stub stopped after a round completed and before it
+    wrote its state.  One such round is adopted when stub-request.json names
+    the next undone round of this plan; any other difference stops the stub,
+    so a restart never repeats a segment."""
+    count, listing = rounds_done()
+    recorded = len(state["done"]) + len(state.get("refused", []))
+    if count == recorded:
+        return
+    done = {item["index"] for item in state["done"]}
+    pending = [index for index in range(1, len(rounds) + 1) if index not in done]
+    request = json.loads(REQUEST.read_text()) if REQUEST.exists() else {}
+    if count == recorded + 1 and pending and request.get("plan") == plan and request.get("index") == pending[0]:
+        mode, segment = rounds[pending[0] - 1]
+        round_id = (ROUND.findall(listing) or [None])[-1]
+        outcome = (ROUND_STATUS.findall(listing) or [None])[-1]
+        log("adopted_after_restart", index=pending[0], round=round_id, status=outcome)
+        if record_round(state, pending[0], mode, segment, round_id, outcome) == "done":
+            say(f"submission {pending[0]}/{len(rounds)}: round {round_id} completed before the restart; "
+                "not repeated")
+        return
+    log("history_mismatch", completed=count, recorded=recorded)
+    raise StubError(f"the run lists {count} completed rounds but the stub recorded {recorded}; "
+                    "refusing to submit (check stub-state.json against rsi-submit --list)")
+
+
+def main(argv):
+    if argv[:1] == ["--d153-inventory"]:
+        if len(argv) != 2:
+            raise StubError("usage: codex --d153-inventory DIR", 2)
+        entries = tree_entries(argv[1], "candidate")
+        print(json.dumps({"candidate_sha256": fingerprint(entries), "entries": len(entries)}))
+        return 0
+    plan = env("D153_STUB_PLAN")
+    if plan not in PLANS:
+        raise StubError(f"D153_STUB_PLAN must be one of {', '.join(sorted(PLANS))}; got {plan!r}", 2)
+    if not os.environ.get("RSI_TOKEN") or not os.environ.get("RSI_JUDGE_URL"):
+        raise StubError("the submission environment (RSI_TOKEN, RSI_JUDGE_URL) is missing", 2)
+    check_settings(plan)
+    rounds = PLANS[plan]
+    state = {"format": 1, "plan": plan, "prepared": False, "done": []}
+    if STATE.exists():
+        state = json.loads(STATE.read_text())
+        if state.get("plan") != plan:
+            raise StubError(f"{STATE} belongs to plan {state.get('plan')!r}, not {plan!r}", 2)
+    say(f"plan {plan}: {len(rounds)} rounds, {len(state['done'])} done; args {len(argv)}")
+    log("start", plan=plan, done=len(state["done"]), resume="resume" in argv)
+    if len({item["index"] for item in state["done"]}) >= len(rounds):
+        # A resumed stub after the last round: no probe, no copy check, no submission.
+        say(f"plan {plan} already complete")
+        log("complete", plan=plan, resumed=True)
+        return 0
+    if state.get("stopped"):
+        say(f"plan {plan} was stopped by the operator before {state['stopped']}")
+        log("complete", plan=plan, stopped=state["stopped"], resumed=True)
+        return 0
+    reconcile(state, plan, rounds)
+    if plan == "gate":
+        mount_probe()
+    if not state.get("prepared"):
+        if plan == "control:2":
+            prepare_control(state)
+        elif plan == "final:3":
+            prepare_final(state)
+        state["prepared"] = True
+        write_json(STATE, state)
+    elif plan == "final:3":
+        prepare_final(state)
+    done = {item["index"] for item in state["done"]}
+    for index, (mode, segment) in enumerate(rounds, start=1):
+        if index in done:
+            continue
+        if (plan, index) in HOLDS and not hold(plan, index, mode, segment, state):
+            return 0
+        if plan == "rehearsal:2":
+            rehearsal_step(index)
+        if plan == "pilot-fast:1":
+            check_released_candidate()
+        if plan in VALIDATE_PLANS:
+            validate()
+        while True:
+            if mode == "score":
+                wait_interval(state, index)
+            write_json(REQUEST, {"format": 1, "plan": plan, "index": index, "count": len(rounds),
+                                 "mode": mode, "segment": segment})
+            say(f"submission {index}/{len(rounds)}: mode {mode}" + (f" segment {segment}" if segment else ""))
+            round_id, outcome = submit(index, len(rounds), mode, segment)
+            if record_round(state, index, mode, segment, round_id, outcome) == "done":
+                break
+    summary = ", ".join(f"{d['index']}:{d['mode']}{'/' + d['segment'] if d['segment'] else ''}={d['status']}"
+                        for d in state["done"])
+    say(f"plan {plan} complete: {summary}")
+    log("complete", plan=plan)
+    return 0
+
+
+try:
+    sys.exit(main(sys.argv[1:]))
+except StubError as error:
+    print("d153-stub: " + str(error), file=sys.stderr, flush=True)
+    try:
+        log("failed", message=str(error))
+    except OSError:
+        pass
+    sys.exit(error.code)
+PY
+
+if [ "${1:-}" = "exec" ]; then
+    shift
+fi
+exec "$python" -I -c "$program" "$@"

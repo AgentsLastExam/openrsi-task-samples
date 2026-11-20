@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "about": "The Pi runtime layer (WP-v3-2): Node.js and the Pi coding agent at AutoEnvScaling's pins (evals/pi_agent.py NODE_VERSION and PI_VERSION), assembled once at image build from these pinned files into one archive under /opt/d153/pi-layer. A sandbox applies it by unpacking it at the file system root, which puts node, npm and pi where AutoEnvScaling's install script looks first, so a trial installs nothing over the network. The image itself keeps only the archive: Work has no node runtime on its path.",
+ "node": {
+  "version": "v22.19.0",
+  "url": "https://nodejs.org/dist/v22.19.0/node-v22.19.0-linux-x64.tar.gz",
+  "sha256": "d36e56998220085782c0ca965f9d51b7726335aed2f5fc7321c6c0ad233aa96d",
+  "size": 54907188
+ },
+ "pi": {
+  "package": "@earendil-works/pi-coding-agent",
+  "version": "0.80.6",
+  "url": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-0.80.6.tgz",
+  "integrity": "sha512-vcfD6tOk402isLl3Cm/qbn2O10TvgroMp1+/fEGM24ZdvETFCdOYv5VZ7m59EI5fPsjfSJh+CpQ5bhBrhfOg7g==",
+  "sha256": "2a77634640b2d86d90d24087bb67559ecf2366e0fb52a42c55eed416147da411",
+  "size": 4868728,
+  "shrinkwrap_sha256": "b2fd8f61d889d678efcd361e3874e222ddfaf2953d241684e64003d79c56fde1",
+  "bin": "pi"
+ },
+ "registry": "https://registry.npmjs.org/",
+ "integrity_overrides": {
+  "node_modules/@earendil-works/pi-agent-core": "sha512-Lvn89ko42h5ETUb6Z0Ku6ldskEqXaTdQBYvSa0+7bdG9V6rUEpXptv5e0OVZ1HDcvi8s6/2lGCQWsxKX+DFHNw==",
+  "node_modules/@earendil-works/pi-ai": "sha512-7xfLk8sANBp+bpPEbjoOZTbPxsa+++b1JXAoSJsNa3vbs9AHHEclmvg54XLQcxH+fuwaeti/g2jeIfJ+mVYLpA==",
+  "node_modules/@earendil-works/pi-tui": "sha512-bSuzS4EVSqEPj/Qr/p9eqCESfKsGuDNbl77EGci8Iaqqt/C/XCBZL1MjXaxSWW1NsT5afjp/Cb0NTPzOLv/aPA=="
+ },
+ "platform": {"os": "linux", "cpu": "x64"},
+ "ignore_scripts": true,
+ "layer": {
+  "root": "/opt/node",
+  "archive": "pi-layer.tar.gz",
+  "mtime": 1784726171
+ },
+ "note": "The shrinkwrap inside the pinned Pi package fixes every dependency by registry URL and sha512; its three sibling packages of the Pi monorepo carry no integrity there, so integrity_overrides pins them from the registry. Optional packages for other platforms are left out (the two linux x64 clipboard builds, glibc and musl, stay). Install scripts are skipped, as AutoEnvScaling's npm install does with ignore scripts. The Node.js build needs glibc 2.28 or later in the sandbox, as AutoEnvScaling's own download does."
+}

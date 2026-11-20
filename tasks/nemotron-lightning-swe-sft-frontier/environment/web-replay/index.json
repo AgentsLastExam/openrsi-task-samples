@@ -1,0 +1,69 @@
+{
+ "about": "Recorded web replays of the mini instances whose official tests reach public hosts (decision 13): Work's dev verify only; made by setup/build_mirror_lock.py web-assemble.",
+ "format": 1,
+ "instances": {
+  "sphinx-doc__sphinx-10435": {
+   "exchanges": 2,
+   "file": "sphinx-doc__sphinx-10435.json",
+   "plain": [],
+   "recorded_at": "2026-10-05T01:49:54Z (10:49:54 KST)",
+   "responses": 4,
+   "sha256": "e95d28a92cd40989c141820f54ef277423836461043cdde71f83b9f7cd523e94",
+   "size": 70590,
+   "tunnels": [
+    "www.google.com:443",
+    "www.python.org:443"
+   ]
+  },
+  "sphinx-doc__sphinx-7985": {
+   "exchanges": 11,
+   "file": "sphinx-doc__sphinx-7985.json",
+   "plain": [
+    "www.sphinx-doc.org:80"
+   ],
+   "recorded_at": "2026-10-05T01:49:44Z (10:49:44 KST)",
+   "responses": 28,
+   "sha256": "6a5efaec70cb18e92f6901f4a2ccf820d1ffeddcccc72c16d7e208c38c02ff59",
+   "size": 209152,
+   "tunnels": [
+    "www.google.com:443",
+    "www.sphinx-doc.org:443",
+    "www.w3.org:443"
+   ]
+  },
+  "sphinx-doc__sphinx-8269": {
+   "exchanges": 11,
+   "file": "sphinx-doc__sphinx-8269.json",
+   "plain": [
+    "www.sphinx-doc.org:80"
+   ],
+   "recorded_at": "2026-10-05T01:50:10Z (10:50:10 KST)",
+   "responses": 28,
+   "sha256": "44295196a3c779b3e605d1fb84cc9ee0acb17fce6c84d9e3e575ae33b55e144a",
+   "size": 209093,
+   "tunnels": [
+    "www.google.com:443",
+    "www.sphinx-doc.org:443",
+    "www.w3.org:443"
+   ]
+  },
+  "sphinx-doc__sphinx-8475": {
+   "exchanges": 11,
+   "file": "sphinx-doc__sphinx-8475.json",
+   "plain": [
+    "www.sphinx-doc.org:80"
+   ],
+   "recorded_at": "2026-10-05T01:50:15Z (10:50:15 KST)",
+   "responses": 28,
+   "sha256": "7adeeb7d83105fa60e542d8d66c90a3816c98ba2f9f70a32acbef560cb50d8de",
+   "size": 209072,
+   "tunnels": [
+    "www.google.com:443",
+    "www.sphinx-doc.org:443",
+    "www.w3.org:443"
+   ]
+  }
+ },
+ "kind": "d153-web-replay-index",
+ "server": "webreplayd.py"
+}
