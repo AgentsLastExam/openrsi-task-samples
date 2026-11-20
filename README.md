@@ -39,7 +39,7 @@ Notes:
   organization, the operator's egress gateway and the assets its `task.toml` names. Its
   cluster adapter refuses to submit until the operator binds `/opt/assets/d153-v3-gates`
   with its six gate records.
-- `science-ising3d` is a demonstration task; its contract is still `design_draft`.
+- `science-ising3d` is a demonstration task on the Scientific Discovery track (Judge library 13); its contract is still `design_draft`.
 
 ## Run
 

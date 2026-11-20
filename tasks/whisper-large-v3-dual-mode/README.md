@@ -31,7 +31,8 @@ This package runs out of the box with `rsi-harness`—no external wrapper script
 rsi-harness run tasks/whisper-large-v3-dual-mode --agent oracle
 
 # 2. Launch an autonomous optimization run (24-hour default budget)
-rsi-harness run tasks/whisper-large-v3-dual-mode --agent codex --model <model-id>
+rsi-harness run tasks/whisper-large-v3-dual-mode --agent codex --model <model-id> \
+  --primary-reward reward --score-direction maximize
 ```
 
 ### Hardware Isolation & Optional GPU Recalibration

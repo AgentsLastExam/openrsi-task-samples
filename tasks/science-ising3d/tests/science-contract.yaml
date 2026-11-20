@@ -1,6 +1,7 @@
 # New public-review runtime contract; the original A7 contract remains unchanged.
 schema_version: rsi-science-contract/0.5-draft
 task_id: science-ising3d
+science_track: scientific_discovery
 status: design_draft
 launch_ready: false   # true only after execution validation passes and launch_blockers is empty
 
