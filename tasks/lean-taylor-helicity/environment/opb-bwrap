@@ -1,0 +1,370 @@
+#!/usr/bin/python3 -I
+"""bwrap entry point of the Lean environment of a converted OpenPhysics Bench task.
+
+Installed as /opt/lean-env/bin/opb-bwrap; /opt/lean-env/bin/bwrap and bwrap.real are links
+to it. Those are the two names OPB's Lean checkers (and `lake comparator`, through PATH or
+COMPARATOR_BWRAP) execute to sandbox the build and export of a submission.
+
+`lake comparator` asks bubblewrap for new user, mount, PID and network namespaces, `/`
+read-only, a tmpfs over /home /root /run/user /tmp, the project read-only and only its
+`.lake` writable. A container cannot create those namespaces, so this program gives the
+same call one of three treatments:
+
+  in a Judge       (RSI Harness mounts rsi-isolate at /opt/rsi-isolate in every Judge)
+      the call becomes `rsi-isolate run`: the system paths and each `--ro-bind P P` are
+      readable, each `--bind P P` is writable, everything else (the Judge's /tests,
+      /logs/verifier, /tmp, the checker's own files) is closed, there is no network, and
+      HOME and TMPDIR are rsi-isolate's private directory. A root Judge runs the command as
+      its own unprivileged uid, which cannot signal the checker; any other Judge confines it
+      with Landlock. A call that cannot be translated or isolated fails; nothing runs
+      unsandboxed. `lake comparator` itself, when a checker wraps it in a sandbox of its own
+      (frontier-onsager-endpoint), runs as the caller, as in the checkers that do not wrap
+      it: it sandboxes the code it judges through this program, and rsi-isolate calls do
+      not nest. (`lake check` is never passed through: its sandboxed half is `lake check`.)
+      When the call sets no LEAN_NUM_THREADS, it is set to the CPUs of this Judge (affinity
+      set, cut to the cgroup quota): the checkers give that variable to `lake comparator`,
+      whose `--clearenv` drops it, and Lean then starts one worker thread per host core,
+      which a many-core host counts against the isolated user's process limit.
+  a Judge without rsi-isolate (/tests or /logs/verifier exists)
+      the call fails (exit 123).
+  anywhere else    (the Agent's Work container, a plain `docker run`)
+      real bubblewrap when it works, else the command runs WITHOUT a sandbox: environment
+      and --chdir are honoured, mounts and namespaces are dropped, one line on stderr says so.
+      Nothing is scored there.
+
+When rsi-isolate's own failure codes (123, 125) end a call, or rsi-isolate itself is ended
+by a signal (what it started may then still run), one line is appended to the file
+.opb-sandbox-faults of the nearest directory above the project that has one (the Judge
+creates it), so the Judge can tell a sandbox failure from a rejected proof.
+"""
+import ctypes
+import os
+import signal
+import stat
+import subprocess
+import sys
+
+REAL = "/usr/bin/bwrap"
+ISOLATE_PROGRAM = "/opt/rsi-isolate/rsi_isolate.py"
+ISOLATE = ["/usr/bin/python3", "-I", "-S", "-B", ISOLATE_PROGRAM]
+JUDGE_MARKS = ("/tests", "/logs/verifier")
+LAKE = "/opt/lean-env/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake"
+FAULTS = ".opb-sandbox-faults"
+# rsi-isolate's always-readable paths (rsi_isolate.py SYSTEM_PATHS).
+SYSTEM = ("/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", "/etc", "/opt",
+          "/proc", "/sys")
+PR_SET_PDEATHSIG = 1
+
+# bubblewrap 0.9 options by number of arguments. An option outside these tables fails the call.
+ARITY0 = {
+    "--unshare-all", "--share-net", "--unshare-user", "--unshare-user-try",
+    "--unshare-ipc", "--unshare-pid", "--unshare-net", "--unshare-uts",
+    "--unshare-cgroup", "--unshare-cgroup-try", "--disable-userns",
+    "--assert-userns-disabled", "--clearenv", "--new-session",
+    "--die-with-parent", "--as-pid-1",
+}
+ARITY1 = {"--hostname", "--chdir", "--unsetenv", "--remount-ro", "--proc", "--dev",
+          "--tmpfs", "--dir"}
+ARITY2 = {"--setenv", "--bind", "--bind-try", "--dev-bind", "--dev-bind-try", "--ro-bind",
+          "--ro-bind-try"}
+READ_ONLY = ("--ro-bind", "--ro-bind-try")
+
+
+def fail(message, code=125):
+    sys.stderr.write("opb-bwrap: " + message + "\n")
+    sys.exit(code)
+
+
+def within(path, root):
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def empty_directory(path):
+    try:
+        return os.path.isdir(path) and not os.listdir(path)
+    except OSError:
+        return False
+
+
+def parse(argv):
+    """(mount options in order, environment options in order, --chdir, flags, command)."""
+    mounts, env_ops, chdir, flags = [], [], None, set()
+    i = 0
+    while i < len(argv):
+        option = argv[i]
+        if option == "--":
+            i += 1
+            break
+        if not option.startswith("--"):
+            break
+        count = 0 if option in ARITY0 else 1 if option in ARITY1 else 2 if option in ARITY2 else None
+        if count is None:
+            fail(f"unsupported bwrap option {option}")
+        values = argv[i + 1:i + 1 + count]
+        if len(values) != count:
+            fail(f"{option} needs {count} argument(s)")
+        if option in ("--clearenv", "--setenv", "--unsetenv"):
+            env_ops.append((option, values))
+        elif option == "--chdir":
+            chdir = values[0]
+        elif count == 0:
+            flags.add(option)
+        else:
+            mounts.append((option, values))
+        i += 1 + count
+    command = argv[i:]
+    if not command:
+        fail("no command given")
+    return mounts, env_ops, chdir, flags, command
+
+
+def environment(env_ops, hidden=()):
+    env = dict(os.environ)
+    for option, values in env_ops:
+        if option == "--clearenv":
+            env = {}
+        elif option == "--setenv":
+            env[values[0]] = values[1]
+        else:
+            env.pop(values[0], None)
+    # HOME or TMPDIR inside a path the sandbox replaces by an empty one: the private
+    # directory rsi-isolate provides takes its place.
+    for name in ("HOME", "TMPDIR"):
+        if name in env and any(within(os.path.abspath(env[name]), item) for item in hidden):
+            del env[name]
+    return env
+
+
+# -- in a Judge: rsi-isolate ----------------------------------------------------------
+
+
+def view(mounts):
+    """The sandbox's file view as rsi-isolate grants: (read, write, hidden paths).
+
+    Mounts apply in order, as in bubblewrap. `--ro-bind / /` is required: without it the
+    sandbox would start from an empty root, which rsi-isolate cannot give."""
+    reads, writes, hidden, root = [], [], [], False
+
+    def cover(target):
+        nonlocal reads, writes
+        if any(within(target, item) or within(item, target) for item in SYSTEM):
+            fail(f"cannot hide {target}: rsi-isolate always shows the system paths")
+        reads = [path for path in reads if not within(path, target)]
+        writes = [path for path in writes if not within(path, target)]
+        hidden.append(target)
+
+    for option, values in mounts:
+        if option in ("--proc", "--dev", "--dir", "--hostname"):
+            continue
+        if option == "--remount-ro":
+            writes = [path for path in writes if not within(path, os.path.abspath(values[0]))]
+            continue
+        if option == "--tmpfs":
+            cover(os.path.abspath(values[0]))
+            continue
+        source, target = (os.path.abspath(value) for value in values)
+        if not os.path.lexists(source):
+            if option.endswith("-try"):
+                continue
+            fail(f"{option} {source}: no such path")
+        if os.path.realpath(source) != os.path.realpath(target):
+            # A bind of an empty directory over another path only hides that path.
+            if empty_directory(source):
+                cover(target)
+                continue
+            fail(f"cannot translate {option} {source} {target}: a path can only stand for itself")
+        target = os.path.realpath(target)
+        if target == "/":
+            if option not in READ_ONLY:
+                fail("cannot translate a writable /")
+            root = True
+            continue
+        hidden[:] = [path for path in hidden if not within(path, target)]
+        if option in READ_ONLY:
+            if not any(within(target, item) for item in SYSTEM):
+                reads.append(target)
+        else:
+            writes.append(target)
+    if not root:
+        fail("cannot translate a sandbox without --ro-bind / /")
+    return reads, writes, hidden
+
+
+def open_to_other_users(reads, writes):
+    """A root Judge runs the command as another uid, which reaches a grant only through the
+    permission bits of other users (rsi-isolate refuses the call otherwise). Checkers build
+    their projects in mkdtemp directories (0700) and keep 0600 files in them: give the
+    parents of every grant o+x and the read grants o+rX. Write grants are handed over by
+    rsi-isolate itself. Landlock still closes everything that is not granted."""
+    for grant in reads + writes:
+        parent = os.path.dirname(grant)
+        while parent != "/":
+            mode = stat.S_IMODE(os.stat(parent).st_mode)
+            if not mode & stat.S_IXOTH:
+                os.chmod(parent, mode | stat.S_IXOTH)
+            parent = os.path.dirname(parent)
+    todo = list(reads)
+    while todo:
+        path = todo.pop()
+        if any(within(path, item) for item in writes):
+            continue
+        info = os.lstat(path)
+        if stat.S_ISLNK(info.st_mode):
+            continue
+        mode = stat.S_IMODE(info.st_mode)
+        want = mode | stat.S_IROTH | (stat.S_IXOTH if stat.S_ISDIR(info.st_mode) else 0)
+        if want != mode:
+            os.chmod(path, want)
+        if stat.S_ISDIR(info.st_mode):
+            todo.extend(os.path.join(path, name) for name in os.listdir(path))
+
+
+def judge_cpus():
+    """CPUs this Judge may use: its affinity set, cut to the cgroup v2 quota."""
+    count = len(os.sched_getaffinity(0))
+    try:
+        with open("/sys/fs/cgroup/cpu.max", encoding="ascii") as stream:
+            quota, period = stream.read().split()[:2]
+        if quota != "max":
+            count = min(count, max(1, -(-int(quota) // int(period))))
+    except (OSError, ValueError):
+        pass
+    return count
+
+
+def record_fault(paths, code, command):
+    """Append to the nearest .opb-sandbox-faults above the project (see module docstring)."""
+    for start in paths:
+        directory = os.path.dirname(start)
+        while directory not in ("/", ""):
+            log = os.path.join(directory, FAULTS)
+            if os.path.isfile(log) and not os.path.islink(log):
+                try:
+                    with open(log, "a", encoding="utf-8") as stream:
+                        stream.write(f"sandbox call ended with {code}: {' '.join(command[:3])[:300]}\n")
+                except OSError:
+                    pass
+                return
+            directory = os.path.dirname(directory)
+
+
+def isolate(argv):
+    mounts, env_ops, chdir, _flags, command = parse(argv)
+    if len(command) > 1 and os.path.realpath(command[0]) == LAKE and command[1] == "comparator":
+        # A checker's own sandbox around the orchestrator: see the module docstring.
+        if chdir is not None:
+            os.chdir(chdir)
+        os.execve(command[0], command, environment(env_ops))
+    reads, writes, hidden = view(mounts)
+    env = environment(env_ops, hidden)
+    env.setdefault("LEAN_NUM_THREADS", str(judge_cpus()))
+    if os.geteuid() == 0:
+        open_to_other_users(reads, writes)
+    call = ISOLATE + ["run", "--no-network"]
+    for path in reads:
+        call += ["--read", path]
+    for path in writes:
+        call += ["--write", path]
+    cwd = os.path.realpath(chdir if chdir is not None else os.getcwd())
+    if any(within(cwd, item) for item in reads + writes):
+        call += ["--cwd", cwd]
+    for name, value in sorted(env.items()):
+        if not name.startswith("RSI_JUDGE_"):
+            call += ["--env", f"{name}={value}"]
+    call += ["--"] + command
+    # rsi-isolate runs in a session of its own and gets SIGTERM when this process dies, so
+    # a checker that SIGKILLs the process group of a timed-out comparator still has
+    # everything the sandbox started ended, and the write grant handed back.
+    parent = os.getpid()
+    child = os.fork()
+    if child == 0:
+        try:
+            os.setsid()
+            ctypes.CDLL(None, use_errno=True).prctl(PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
+            if os.getppid() != parent:
+                os._exit(125)
+            os.execve(ISOLATE[0], call, {"PATH": "/usr/bin:/bin"})
+        except BaseException as error:  # noqa: BLE001
+            sys.stderr.write(f"opb-bwrap: cannot start rsi-isolate: {error}\n")
+            os._exit(125)
+    for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(signum, lambda number, frame: os.kill(child, signal.SIGTERM))
+    while True:
+        try:
+            _, status = os.waitpid(child, 0)
+            break
+        except InterruptedError:
+            continue
+    code = os.waitstatus_to_exitcode(status)
+    if code < 0:
+        record_fault(reads + writes + [cwd], f"rsi-isolate killed by signal {-code}", command)
+        code = 128 - code
+    elif code in (123, 125):
+        record_fault(reads + writes + [cwd], f"exit code {code}", command)
+    sys.exit(code)
+
+
+# -- outside a Judge: real bubblewrap, or no sandbox ------------------------------------
+
+
+def real_works():
+    """One run with the namespace and mount set `lake comparator` asks for."""
+    probe = [REAL, "--ro-bind", "/", "/", "--tmpfs", "/tmp", "--dev", "/dev",
+             "--proc", "/proc", "--unshare-all", "--die-with-parent", "--",
+             "/usr/bin/true"]
+    try:
+        done = subprocess.run(probe, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=20, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
+
+
+def shim(argv):
+    mounts, env_ops, chdir, flags, command = parse(argv)
+    for option, values in mounts:
+        if option in ("--dir", "--tmpfs"):
+            try:
+                os.makedirs(values[0], mode=0o700, exist_ok=True)
+            except OSError:
+                pass  # read-only root: the path stays as the image has it
+        elif len(values) == 2:
+            source, target = values
+            same = os.path.realpath(source) == os.path.realpath(target)
+            if not same and not empty_directory(source):
+                if not (option.endswith("-try") and not os.path.exists(source)):
+                    fail(f"cannot run {option} {source} {target} without a sandbox")
+    if "--die-with-parent" in flags:
+        try:
+            ctypes.CDLL(None, use_errno=True).prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
+        except (OSError, AttributeError):
+            pass
+    if chdir is not None:
+        try:
+            os.chdir(chdir)
+        except OSError as error:
+            fail(f"chdir {chdir}: {error.strerror}")
+    sys.stderr.write("opb-bwrap: no sandbox here (not a Judge): the command runs unconfined\n")
+    sys.stderr.flush()
+    try:
+        os.execvpe(command[0], command, environment(env_ops))
+    except OSError as error:
+        fail(f"execvp {command[0]}: {error.strerror}")
+
+
+def main():
+    argv = sys.argv[1:]
+    if os.path.isfile(ISOLATE_PROGRAM):
+        isolate(argv)
+    if any(os.path.exists(mark) for mark in JUDGE_MARKS):
+        fail("this is a Judge without rsi-isolate: refusing to run the command unsandboxed", 123)
+    if real_works():
+        try:
+            os.execv(REAL, ["bwrap"] + argv)
+        except OSError as error:
+            fail(f"{REAL}: {error.strerror}")
+    shim(argv)
+
+
+if __name__ == "__main__":
+    main()

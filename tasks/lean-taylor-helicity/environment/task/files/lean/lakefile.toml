@@ -1,0 +1,16 @@
+name = "LeanTask"
+moreLeanArgs = ["-j4", "-M8192"]
+packagesDir = "/opt/lean-env/PhysLean/.lake/packages"
+
+[[require]]
+name = "Physlib"
+path = "/opt/lean-env/PhysLean"
+
+[[lean_lib]]
+name = "HelicityDefinitions"
+
+[[lean_lib]]
+name = "Challenge"
+
+[[lean_lib]]
+name = "Solution"
