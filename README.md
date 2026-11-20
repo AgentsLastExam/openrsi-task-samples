@@ -35,10 +35,19 @@ in [`RSI-Harness/docs/harbor-task-authoring/task-toml.md`](RSI-Harness/docs/harb
 
 Notes:
 
-- `nemotron-lightning-swe-sft-frontier` needs a cluster with 8-GPU nodes, a Daytona
-  organization, the operator's egress gateway and the assets its `task.toml` names. Its
-  cluster adapter refuses to submit until the operator binds `/opt/assets/d153-v3-gates`
-  with its six gate records.
+- `nemotron-lightning-swe-sft-frontier` runs on a Slurm cluster with an exclusive 8-GPU
+  node, with a Daytona (or E2B) organization for its sandboxes, the operator's egress
+  gateway and the assets its `task.toml` names. Start from
+  `setup/operator/README.md`, `setup/operator/slurm-profile.example.toml` and
+  `operator-policy.daytona.toml`, and run with
+  `rsi-harness run TASK --agent claude-code --cluster PROFILE --sandbox-policy POLICY`
+  (install the Harness with its `daytona` extra, and Claude Code 2.1.296 on the submit
+  host). The cluster adapter refuses to submit until the operator binds
+  `/opt/assets/d153-v3-gates` with its six gate records. Its `setup/static_check.py`
+  expects the task's own repository layout (a pinned Harness and skills beside the
+  task), so its `harness` and `upstream` checks and its repository-wide text scans do not
+  apply in this repository; with `tasks/RSI-Harness` linked to `../RSI-Harness`, every
+  other check passes.
 - `science-ising3d` is a demonstration task on the Scientific Discovery track (Judge library 13); its contract is still `design_draft`.
 
 ## Run
