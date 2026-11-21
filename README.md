@@ -1,14 +1,15 @@
 # OpenRSI task samples
 
 Six OpenRSI tasks, chosen to cover as many runtime cases of the RSI Harness as possible,
-with the Harness and the authoring skills they are built and run with. Each folder below
-`tasks/` is a complete Harbor-format task (`schema_version = "1.4"`), copied unchanged
+with the Harness and the skills they are validated and run with. Each folder below
+`tasks/` is a complete Harbor-format task (`schema_version = "1.4"`), copied
 from the repository it is maintained in.
 
 ```text
 tasks/       the six tasks
-RSI-Harness/ the harness that runs them (outer RSI loop: Work, rsi-submit, Judge, best round)
-RSI-Skills/  the task authoring, validation and running skills
+RSI-Harness/    the harness that runs them (outer RSI loop: Work, rsi-submit, Judge, best round)
+.agents/skills/ the local Docker and cluster validator/runner pairs
+                (.claude/skills links here)
 ```
 
 ## How a run works

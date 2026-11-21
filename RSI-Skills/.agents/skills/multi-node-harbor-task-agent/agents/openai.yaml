@@ -1,4 +1,0 @@
-interface:
-  display_name: "Multi-Node Harbor Task Builder"
-  short_description: "Build portable Harbor tasks for LSF or Slurm"
-  default_prompt: "Use $multi-node-harbor-task-agent to build and statically review a portable Harbor task from the approved proposal, then hand it to the separate cluster validator."
