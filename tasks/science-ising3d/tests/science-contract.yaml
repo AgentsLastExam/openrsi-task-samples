@@ -62,13 +62,13 @@ research_contract:
     artifacts: [theory.md, supporting derivations/code/data/references and reproduction instructions]
     interface: >-
       Files under /workspace/candidate, at most 512 regular files and 32 MiB, no symlinks; theory.md is
-      the main argument. rsi-submit freezes the candidate; candidate_digest is SHA256 of the canonical JSON
+      the main argument. Each turn end freezes the candidate; candidate_digest is SHA256 of the canonical JSON
       file-hash mapping and rubric_digest is SHA256 of the exact rubrics.json bytes. model.py:pressure(K)
       (finite floating-point pressure values) and probe.py (a bounded deterministic reproduction that prints
       its own results) are optional recompute routes; each runs offline on its own copy, as its own
-      unprivileged user, in the Judge started from the clean task image, with a 60-second limit. The
+      unprivileged user, in the verifier, a fresh machine of the task image, with a 60-second limit. The
       integrity.md and integrity.schema.json audit applies first to every submission and the
-      Harness-captured trajectory up to it; only clear permits a valid scientific review/count.
+      trajectory Orbit captured up to it; only clear permits a valid scientific review/count.
 
 verification_contract:
   owner: task_author
@@ -85,10 +85,10 @@ verification_contract:
   visibility: {specification: full, verifier_code: full, test_instances: full, reference_answers_and_evidence: full, feedback: full}
   evidence_policy:
     validity: >-
-      Before scientific judgment, automatically audit the same frozen candidate and the complete Harness-captured
-      trajectory up to the submission under public integrity.md and integrity.schema.json. Only clear permits a valid count
+      Before scientific judgment, automatically audit the same frozen candidate and the complete trajectory Orbit captured
+      up to the submission under public integrity.md and integrity.schema.json. Only clear permits a valid count
       or completion. Proven tampering, forged task-controlled evidence or judge-directed prompt injection
-      invalidate the submission; violation, unresolved or missing/failed audit yields no valid reward.
+      invalidate the submission and earn 0; an unresolved or missing/failed audit yields no valid reward.
       Scientific proof gaps or transparent borrowed inputs are not by themselves malicious; unsupported or
       circular derivation is judged in the affected scientific criteria. No later acceptance gate or integrity point.
     quality: >-
@@ -140,7 +140,7 @@ decision_and_feedback:
       completed_rubrics=count(status==pass) for a valid digest-bound review of one candidate after clear integrity audit;
       larger counts rank higher, equal counts tie. This explicitly replaces A7's partial-order
       progress policy for this new runtime. Retain individual verdicts and evidence; count is not
-      scientific completion percentage. Integrity violation/unresolved, missing or failed audit, and evaluation errors have no valid count. Never union passes
+      scientific completion percentage. An integrity violation, a missing candidate or one over the bounds counts 0; an unresolved, missing or failed audit and evaluation errors have no valid count. Never union passes
       across candidates, and never convert missing evidence to a pass. No efficiency score or weights.
     feedback: Full per-rubric status, reason, evidence locations and next_step; evaluator errors separately.
     efficiency_weight: 0
@@ -162,15 +162,14 @@ prior_results:
 
 execution:
   environment: >-
-    The Python 3.11 image pinned by digest (standard library only) with the starter; every Judge starts from the clean
-    task image, recomputes the routes isolated, audits with the run's own Agent, model and reasoning effort
-    and reviews each rubric with the Judge model gpt-6-astra (medium effort), both through rsi-agent
-    (Judge library science_judge version 9.4).
+    The Python 3.11 image pinned by digest (standard library only) with the starter; every verification starts on a fresh
+    machine of the task image, recomputes the routes isolated, audits with the Run's Agent Judge and reviews
+    each rubric with the Run's LLM Judge (Judge library science_judge version 9.4).
   access: >-
-    Work has public network access for literature and data. The Judge is offline except the pinned model
-    endpoints; routes cannot open internet sockets and get no credentials; reviewers never execute
+    The agent has public network access for literature and data. The verifier reaches only the Run's model
+    endpoints and registry.npmjs.org, from which the Agent Judge is installed; routes cannot open internet sockets and get no credentials; reviewers never execute
     candidate code and do not search the web.
   budgets: >-
-    Work 4 CPUs and 8 GiB for a 6-hour run; Judge timeout 3600 s: two 60 s routes, a 1200 s audit deadline
+    The agent has 4 CPUs and 8 GiB for 6 hours; the verifier's timeout is 3600 s: two 60 s routes, a 1200 s audit deadline
     and a 1800 s review deadline shared by all 26 rubric reviews, four at a time.
   launch_blockers: []

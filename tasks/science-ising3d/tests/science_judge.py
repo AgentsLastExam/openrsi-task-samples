@@ -4385,7 +4385,7 @@ def _citation_rule(evidence: Path) -> str:
     return (
         f"Cite a candidate or Judge file by its path relative to {evidence}/ "
         "(candidate/<path>, bundle.json, candidate-manifest.json, "
-        "outputs/<route>/<path>) and a trajectory file by its /logs/agent path; that "
+        "outputs/<route>/<path>) and a trajectory file by the path the prompt lists; that "
         "directory exists only "
         "during this round. Each scientific review evidence entry must be an exact "
         "staged relative file path, optionally followed by :line, :start-end or "

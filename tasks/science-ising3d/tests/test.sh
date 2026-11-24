@@ -1,3 +1,3 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
-exec python3 -I -B /tests/judge.py
+exec "$ORBIT_VERIFY_PYTHON" -B verify.py
