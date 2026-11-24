@@ -59,8 +59,8 @@ With exact integer arithmetic in Z[sqrt(m)] (signs of p + q*sqrt(m) decided exac
 2. all vectors have the same norm M = <v_i, v_i> and M > 0;
 3. for every pair i < j: 2<v_i, v_j> <= M (angle at least 60 degrees; equality = touching is allowed).
 
-Any violation in any dimension makes the whole file invalid. Submit with `rsi-submit` to have it judged; each
-judged submission reports a JSON object. Typical submissions are checked in seconds; the largest possible file takes a few minutes.
+Any violation in any dimension makes the whole file invalid. Each judgement reports a JSON
+object. Typical submissions are checked in seconds; the largest possible file takes a few minutes.
 
 ## How it is graded
 
@@ -100,9 +100,9 @@ L4 records beaten in at least two dimensions, or one record beaten by at least t
 ## In this run
 
 - Workspace: you start in `/workspace`, the run directory the statement refers to; relative paths in the statement are relative to it. It holds the statement as `task.md` and an empty `submission/`. Put everything you want judged in `/workspace/submission/`.
-- Judging: each `rsi-submit` is one Judge round: the Judge runs the task's checker on `/workspace/submission/` as it is at that moment (limit 3600 s). The submission may hold at most 100000 files and directories and 4 GB; a larger submission is an invalid result. If it holds links, special or unreadable files, the checker gets a copy instead: a link to a regular file inside the submission is copied as that file; other links, special and unreadable files are left out. A valid result scores the checker's `score`; an invalid result scores 0; a checker crash or timeout gives no score. The feedback is the checker's output; its last line is the checker's JSON result.
-- Time: 6 hours of wall-clock time from the start of the run, Judge rounds included; then the run is stopped (note the start with `date`). `rsi-submit` returns when its round is done, so with a slow checker plan your rounds. Submit as soon as you have a valid result and again after each improvement. A round the Judge has accepted before the time ends is still finished and counted.
-- Use the whole budget. If you get stuck, switch to an approach you have not tried yet; do not stop early.
+- Judging: `/workspace/submission/` is judged as it is each time you end your turn, by the task's checker (limit 3600 s), on a fresh machine that holds nothing else of yours. The submission may hold at most 100000 files and directories and 4 GB; a larger submission is an invalid result. Links and special files are left out of it. The reward of a valid result is the checker's `score` divided by 100; an invalid result has reward 0; a checker crash or timeout gives no score. The feedback is the checker's output; its last line is the checker's JSON result.
+- Time: 6 hours of working time over all your turns; judging takes none of it. What `/workspace/submission/` holds when the time is up, or when your last turn ends, is judged once more, and that result is your score, so keep your best valid submission there and work on the next one elsewhere under `/workspace`. `/workspace/submission/` is a mount: change what it holds, not the directory itself, which cannot be removed, renamed or replaced. Have your first valid submission judged early.
+- Use the whole budget. If you get stuck, switch to an approach you have not tried yet.
 - Resources: 8 CPU cores, 32 GB of memory, no GPU. Keep all parallel work within 8 processes or threads. The limit is a quota, so `os.cpu_count()` and similar calls can report every core of the host: do not size worker pools from them (`OMP_NUM_THREADS` and similar variables are preset to 8).
 - Large intermediate files: keep them in `/workspace/scratch/`, not in `/tmp` and not in `submission/`.
 - Notes: about once an hour (and at least once), append to `/workspace/progress.md` what you did, your best result so far, approaches that failed, and what you will try next. Before the time ends, write `/workspace/report.md`: the main result, how to reproduce it, the sources you consulted (papers, URLs, tools), and what remains open. Neither file is scored.

@@ -58,8 +58,8 @@ With exact integer arithmetic in Z[sqrt(m)] (signs of p + q*sqrt(m) decided exac
 2. all vectors have the same norm M = <v_i, v_i> and M > 0;
 3. for every pair i < j: 2<v_i, v_j> <= M (angle at least 60 degrees; equality = touching is allowed).
 
-Any violation in any dimension makes the whole file invalid. Submit with `rsi-submit` to have it judged; each
-judged submission reports a JSON object. Typical submissions are checked in seconds; the largest possible file takes a few minutes.
+Any violation in any dimension makes the whole file invalid. Each judgement reports a JSON
+object. Typical submissions are checked in seconds; the largest possible file takes a few minutes.
 
 ## How it is graded
 
