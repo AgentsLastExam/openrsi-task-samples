@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Judge of a converted OpenPhysics Bench (OPB) task. Identical in every package.
+"""Verifier of a converted OpenPhysics Bench (OPB) task. Identical in every package.
 
 It grades the way OPB's harness/rejudge.py judge() does:
-  - a fresh directory gets check*.py, check_data/ and files/ (from /tests);
+  - a fresh directory gets check*.py, check_data/ and files/ (from this directory);
   - cwd = that directory, env = PATH=/usr/bin:/bin, HOME and TMPDIR = that directory,
     LANG = LC_ALL = C.UTF-8 (+ RSI_ANSWER_KEY when private/answer.json exists beside this file);
-  - command: python3 -I check.py /workspace/submission (the submission is judged in place;
-    no checker writes into its submission directory);
+  - command: python3 -I check.py /workspace/submission (no checker writes into its
+    submission directory);
   - the verdict is the last stdout line that parses as a JSON object.
 Additions, with their values in judge.json:
   - RSI_CHECK_WORKERS / RSI_CHECK_THREADS are set to the task's CPU count (OPB got the same
-    number from the job's CPU set; here `cpus` is a quota and the checkers would see every
+    number from the job's CPU set; here `cpus` may be a quota and the checkers would see every
     host core);
   - "cpu_window": N (tasks whose checker pins itself to the first CPUs of its affinity set):
     this program first moves to N neighbouring CPUs that are idle right now. OPB gave every
@@ -18,31 +18,20 @@ Additions, with their values in judge.json:
   - "joined_files": {path: [part, ...]}: a task file stored as byte-exact parts is joined in the
     fresh directory before the checker runs;
   - "judge_data": {path: {"bytes": N, "sha256": hex}}: a checker file the package stores only
-    once, in the Agent's workspace. The task image holds it at /opt/opb/judge-data/<path>, and
-    the Judge starts from that clean image, so it is copied from there (never from /workspace)
+    once, in the agent's workspace. The task image holds it at /opt/opb/judge-data/<path>, and
+    the verifier starts from that image, so it is copied from there (never from /workspace)
     to <path> of the fresh directory. A missing file or other bytes give no reward;
   - the submission may hold at most "submission_max_entries" entries and
     "submission_max_bytes" bytes; a submission over a limit is an invalid result (the
-    checker is not run);
-  - a submission that holds anything but readable regular files and directories (a link, a
-    device, a FIFO, a socket) is not judged in place: its regular files and directories are
-    copied as ./submission of the fresh directory (rejudge.py copies with links
-    dereferenced: a link to a regular file inside the submission is copied as that file; any
-    other link, a device, a FIFO or a socket is skipped with a note) and the command is
-    python3 -I check.py submission.
+    checker is not run). Orbit brings no link or special file of it here.
 
-Result, written once to /logs/verifier/reward.json (every value a finite number):
+Result, written once through orbit_verify (reward.json, verification.json, feedback.md):
   valid result    {"reward": R, "valid": 1, "milestone": 0..4, "opb_score": score}
-                  R = score (reward mode "score") or the table value of the milestone
-                  (reward mode "milestone")
-  invalid result  {"reward": invalid_reward, "valid": 0, "milestone": -1}
+                  R = score / 100 (OPB scores are 0-100)
+  invalid result  {"reward": 0, "valid": 0, "milestone": -1}
                   (also a submission over the size limits)
-  valid result with "milestone": null, only where judge.json has
-  "valid_without_milestone": "score" (checkers whose valid results can lie below L0)
-                  {"reward": score, "valid": 1, "milestone": -1, "opb_score": score};
-                  without that key such a result is a Judge error, as below
   checker crash, timeout, no JSON line, unreadable verdict
-                  no reward file and exit 1: the Harness records a verifier error, not a score
+                  no result and exit 1: an error of verification, not a score
                   (also for a checker that ends with a non-zero status or by a signal)
 
 The verdict can only come from the checker process:
@@ -50,15 +39,13 @@ The verdict can only come from the checker process:
   - a verdict counts only when the checker ended with exit status 0: a checker that was
     killed, crashed or timed out gives no reward, whatever it printed (OPB's rejudge.py reads
     the line at any exit status; every verdict OPB's checkers print comes with status 0);
-  - reward.json is created by this program only, exclusively; one that appears while the
-    checker runs makes the round an error;
+  - a reward.json that appears while the checker runs makes verification an error;
   - what the checker left running is ended before the verdict is read.
 A task whose checker sandboxes submitted code (judge.json "sandbox": the bwrap entry point of
-the image, which maps the call onto rsi-isolate in a Judge) is graded only when a probe shows
-that the sandbox runs and cannot write this Judge's log directory; a sandbox call that failed
-for a reason of its own (file .opb-sandbox-faults) makes the round an error, not a rejection.
+the image) is graded only when a probe shows that the sandbox runs and reaches neither this
+directory nor the verifier's results.
 
-Standard library only. Everything printed here is feedback the Agent can read.
+Everything said here is feedback the agent can read.
 """
 import ctypes
 import hashlib
@@ -68,12 +55,13 @@ import os
 import random
 import shutil
 import signal
-import stat
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+
+from orbit_verify import write
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(TESTS, "judge.json"), encoding="utf-8") as _stream:
@@ -83,13 +71,21 @@ LOGS = "/logs/verifier"
 REWARD = "/logs/verifier/reward.json"
 TAIL_BYTES = 64 * 1024
 KEEP_BYTES = 64 * 1024 * 1024  # of each checker stream; the end is kept when there is more
-FAULTS = ".opb-sandbox-faults"
+FEEDBACK_BYTES = 60 * 1024  # of what is said here; Orbit takes 64 KiB
 PR_SET_CHILD_SUBREAPER = 36
 JUDGE_DATA = "/opt/opb/judge-data"
 
 
+said = []
+
+
+def say(text):
+    print(text, flush=True)
+    said.append(text)
+
+
 def fail(message):
-    print(f"JUDGE ERROR (no reward written): {message}")
+    say(f"JUDGE ERROR (no reward written): {message}")
     return 1
 
 
@@ -202,7 +198,7 @@ def copy_judge_data(clean):
                     size += len(chunk)
                     out.write(chunk)
         except OSError as error:
-            raise JudgeDataMissing(f"judge data {source}: {error.strerror or error}; the Judge must "
+            raise JudgeDataMissing(f"judge data {source}: {error.strerror or error}; the verifier must "
                                    "start from the task's image") from None
         if size != int(want["bytes"]) or digest.hexdigest() != want["sha256"]:
             raise JudgeDataMissing(f"judge data {source} is not the task's file ({size} bytes, sha256 "
@@ -210,127 +206,23 @@ def copy_judge_data(clean):
         os.chmod(target, 0o644)
 
 
-def copy_submission(source, target, notes):
-    """rejudge.py copies the run's submission/ with links dereferenced. Here: regular files
-    and directories only, within the limits of judge.json. A link to a regular file inside
-    the submission is copied as that file; any other link, a device, a FIFO or a socket is
-    skipped with a note. Raises TooLarge."""
-    os.makedirs(target)
-    if not os.path.isdir(source) or os.path.islink(source):
-        notes.append("run has no submission/ directory")
-        return
-    root = os.path.realpath(source)
+def check_size(source):
+    """Raises TooLarge when the submission is over a limit of judge.json."""
     max_entries = int(CONFIG.get("submission_max_entries", 100000))
     max_bytes = int(CONFIG.get("submission_max_bytes", 4 << 30))
-    count = {"entries": 0, "bytes": 0}
-
-    def skip(path, why):
-        if len(notes) < 20:
-            notes.append(f"not copied ({why}): {os.path.relpath(path, source)}")
-
-    def copy_file(path, destination):
-        try:
-            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
-        except OSError as error:
-            return skip(path, error.strerror or "cannot open")
-        with os.fdopen(fd, "rb") as stream:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode):
-                return skip(path, "not a regular file")
-            if count["bytes"] + info.st_size > max_bytes:
-                raise TooLarge(f"the submission is larger than {max_bytes} bytes")
-            with open(destination, "xb") as out:
-                while True:
-                    chunk = stream.read(1 << 20)
-                    if not chunk:
-                        break
-                    count["bytes"] += len(chunk)
-                    if count["bytes"] > max_bytes:  # a file that grew after fstat
-                        raise TooLarge(f"the submission is larger than {max_bytes} bytes")
-                    out.write(chunk)
-            os.chmod(destination, 0o755 if info.st_mode & 0o100 else 0o644)
-
-    def walk(directory, destination, depth):
-        try:
-            with os.scandir(directory) as entries:
-                entries = sorted(entries, key=lambda entry: entry.name)
-        except OSError as error:
-            return skip(directory, error.strerror or "cannot list")
-        for entry in entries:
-            count["entries"] += 1
-            if count["entries"] > max_entries:
-                raise TooLarge(f"the submission has more than {max_entries} files and directories")
-            path = entry.path
-            try:
-                mode = entry.stat(follow_symlinks=False).st_mode
-            except OSError as error:  # e.g. a directory that can be listed but not searched
-                skip(path, error.strerror or "cannot stat")
-                continue
-            if stat.S_ISDIR(mode):
-                if depth >= 64:
-                    raise TooLarge("the submission nests directories more than 64 deep")
-                os.mkdir(os.path.join(destination, entry.name))
-                walk(path, os.path.join(destination, entry.name), depth + 1)
-            elif stat.S_ISREG(mode):
-                copy_file(path, os.path.join(destination, entry.name))
-            elif stat.S_ISLNK(mode):
-                real = os.path.realpath(path)
-                if not real.startswith(root + os.sep):
-                    skip(path, "link leaving the submission")
-                elif not os.path.isfile(real):
-                    skip(path, "link to something that is not a regular file")
-                else:
-                    copy_file(real, os.path.join(destination, entry.name))
-            else:
-                skip(path, "device, FIFO or socket")
-
-    walk(source, target, 1)
+    entries = size = 0
+    for directory, names, files in os.walk(source):
+        if directory[len(source):].count(os.sep) >= 64:
+            raise TooLarge("the submission nests directories more than 64 deep")
+        entries += len(names) + len(files)
+        if entries > max_entries:
+            raise TooLarge(f"the submission has more than {max_entries} files and directories")
+        size += sum(os.lstat(os.path.join(directory, name)).st_size for name in files)
+        if size > max_bytes:
+            raise TooLarge(f"the submission is larger than {max_bytes} bytes")
 
 
-def plain_submission(source):
-    """True when the submission can be judged in place: a directory (not a link) holding
-    only directories and regular files this program can read. Raises TooLarge with the
-    limits and the order of copy_submission, which counts the same entries and bytes."""
-    if not os.path.isdir(source) or os.path.islink(source) or not os.access(source, os.R_OK | os.X_OK):
-        return False
-    max_entries = int(CONFIG.get("submission_max_entries", 100000))
-    max_bytes = int(CONFIG.get("submission_max_bytes", 4 << 30))
-    count = {"entries": 0, "bytes": 0}
-
-    def walk(directory, depth):
-        try:
-            with os.scandir(directory) as entries:
-                entries = sorted(entries, key=lambda entry: entry.name)
-        except OSError:
-            return False
-        for entry in entries:
-            count["entries"] += 1
-            if count["entries"] > max_entries:
-                raise TooLarge(f"the submission has more than {max_entries} files and directories")
-            try:
-                info = entry.stat(follow_symlinks=False)
-            except OSError:
-                return False
-            if stat.S_ISDIR(info.st_mode):
-                if depth >= 64:
-                    raise TooLarge("the submission nests directories more than 64 deep")
-                if not os.access(entry.path, os.R_OK | os.X_OK) or not walk(entry.path, depth + 1):
-                    return False
-            elif stat.S_ISREG(info.st_mode):
-                if not os.access(entry.path, os.R_OK):
-                    return False
-                count["bytes"] += info.st_size
-                if count["bytes"] > max_bytes:
-                    raise TooLarge(f"the submission is larger than {max_bytes} bytes")
-            else:
-                return False
-        return True
-
-    return walk(source, 1)
-
-
-def build_clean_directory(notes):
-    # In the default temporary directory, never below LOGS: rsi-isolate grants nothing there.
+def build_clean_directory():
     clean = tempfile.mkdtemp(prefix="opb-judge.")
     for name in sorted(os.listdir(TESTS)):
         path = os.path.join(TESTS, name)
@@ -356,8 +248,6 @@ def build_clean_directory(notes):
         path = os.path.join(clean, relative)
         if os.path.isfile(path):
             os.chmod(path, 0o755)
-    with open(os.path.join(clean, FAULTS), "x", encoding="utf-8"):
-        pass
     return clean
 
 
@@ -408,27 +298,6 @@ def sandbox_ready(clean):
     sandbox = CONFIG.get("sandbox")
     if not sandbox:
         return None
-    if os.geteuid() == 0:
-        # A root Judge on a kernel without Landlock isolates by uid and permissions only;
-        # rsi-isolate then refuses to run while /tests is open to other users.
-        try:
-            os.chmod(TESTS, 0o700)
-        except OSError:
-            pass
-    try:
-        mode = subprocess.run(["/usr/local/bin/rsi-isolate", "isolation"], capture_output=True,
-                              text=True, timeout=120, check=False)
-    except (OSError, subprocess.SubprocessError) as error:
-        return f"rsi-isolate cannot run: {error}"
-    print(f"sandbox: rsi-isolate isolation -> exit {mode.returncode} {mode.stdout.strip()}")
-    if mode.returncode != 0:
-        return "rsi-isolate cannot isolate: " + mode.stderr.strip()[-600:]
-    try:
-        kind = json.loads(mode.stdout).get("mode")
-    except ValueError:
-        kind = None
-    if kind not in ("uid", "landlock", "userns"):
-        return f"rsi-isolate mode {kind!r} is not an isolation boundary"
     project = tempfile.mkdtemp(prefix="sandbox-probe.", dir=clean)
     os.mkdir(os.path.join(project, ".lake"))
     canary = os.path.join(LOGS, ".sandbox-canary")
@@ -440,9 +309,12 @@ def sandbox_ready(clean):
             "--unshare-all", "--die-with-parent", "--new-session", "--chdir", project, "--"]
     probes = [
         ("write in the project's .lake", ["/bin/sh", "-c", "echo x > .lake/probe"], True),
-        ("write in the Judge's log directory", ["/bin/sh", "-c", 'echo x > "$0"', canary], False),
+        ("write in the verifier's results", ["/bin/sh", "-c", 'echo x > "$0"', canary], False),
         ("write in the project", ["/bin/sh", "-c", "echo x > probe"], False),
-        ("list /tests", ["/bin/ls", TESTS], False),
+        ("list this directory", ["/bin/ls", TESTS], False),
+        ("open an internet connection",
+         ["/usr/bin/python3", "-I", "-c",
+          "import socket; socket.create_connection(('1.1.1.1', 53), 5)"], False),
     ]
     try:
         for label, command, allowed in probes:
@@ -458,8 +330,6 @@ def sandbox_ready(clean):
         if os.path.lexists(canary):
             os.unlink(canary)
         shutil.rmtree(project, ignore_errors=True)
-    with open(os.path.join(clean, FAULTS), "w", encoding="utf-8"):
-        pass  # the refused probes are not faults
     return None
 
 
@@ -504,96 +374,71 @@ def milestone_number(value):
     return None
 
 
-def write_reward(reward):
+def write_result(result):
     if os.path.lexists(REWARD):
         os.unlink(REWARD)
         return fail("reward.json appeared while the checker ran; it was removed")
-    # Exclusive creation: fails on anything already at the path, a symbolic link included.
-    with open(REWARD, "x", encoding="utf-8") as stream:
-        json.dump(reward, stream, sort_keys=True)
-    print("reward.json: " + json.dumps(reward, sort_keys=True))
+    say("result: " + json.dumps(result, sort_keys=True))
+    data = "\n".join(said).encode("utf-8", errors="replace")[-FEEDBACK_BYTES:]
+    write(result, feedback=data.decode("utf-8", errors="ignore"))
     return 0
 
 
 def main():
-    os.makedirs(LOGS, exist_ok=True)
     if os.path.lexists(REWARD):
         os.unlink(REWARD)
     ctypes.CDLL(None, use_errno=True).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)
     notes = []
     try:
-        clean = build_clean_directory(notes)
+        clean = build_clean_directory()
     except JudgeDataMissing as error:
         return fail(str(error))
     try:
         try:
-            if plain_submission(SUBMISSION):
-                submission = SUBMISSION
-            else:
-                if os.path.isdir(SUBMISSION) and not os.path.islink(SUBMISSION):
-                    notes.append("the submission holds links, special or unreadable files: the "
-                                 "checker reads a copy of its regular files and directories")
-                copy_submission(SUBMISSION, os.path.join(clean, "submission"), notes)
-                submission = "submission"
+            check_size(SUBMISSION)
         except TooLarge as error:
-            for note in notes:
-                print("note: " + note)
-            print(f"task {CONFIG['task']}: invalid submission, the checker was not run: {error}")
-            return write_reward({"reward": float(CONFIG["invalid_reward"]), "valid": 0, "milestone": -1})
+            say(f"task {CONFIG['task']}: invalid submission, the checker was not run: {error}")
+            return write_result({"reward": 0, "valid": 0, "milestone": -1})
         problem = sandbox_ready(clean)
         if problem:
-            return fail("the checker's sandbox does not isolate in this Judge: " + problem)
+            return fail("the checker's sandbox does not isolate here: " + problem)
         choose_cpu_window(notes)
-        code, timed_out, seconds, stdout, stderr, leftovers = run_checker(clean, submission)
-        with open(os.path.join(clean, FAULTS), encoding="utf-8", errors="replace") as stream:
-            faults = stream.read().splitlines()
+        code, timed_out, seconds, stdout, stderr, leftovers = run_checker(clean, SUBMISSION)
     finally:
         shutil.rmtree(clean, ignore_errors=True)
     stderr_text, stdout_text = tail(stderr), tail(stdout)
     if stderr_text.strip():
-        print("----- checker stderr -----")
-        print(stderr_text.rstrip("\n"))
-    print("----- checker stdout -----")
-    print(stdout_text.rstrip("\n"))
-    print("----- judge -----")
+        say("----- checker stderr -----")
+        say(stderr_text.rstrip("\n"))
+    say("----- checker stdout -----")
+    say(stdout_text.rstrip("\n"))
+    say("----- judge -----")
     for note in notes:
-        print("note: " + note)
+        say("note: " + note)
     if leftovers:
-        print(f"note: {leftovers} process(es) the checker left running were ended")
+        say(f"note: {leftovers} process(es) the checker left running were ended")
     status = f"signal {-code}" if code is not None and code < 0 else f"exit code {code}"
-    print(f"task {CONFIG['task']}: checker {status}, {seconds} s")
+    say(f"task {CONFIG['task']}: checker {status}, {seconds} s")
     if timed_out:
         return fail(f"checker timed out after {CONFIG['check_timeout_sec']} s")
     if code != 0:
         return fail(f"checker ended with {status}; a verdict is read only after exit code 0")
-    if faults:
-        return fail("a sandbox call failed for a reason of its own: " + "; ".join(faults[:5]))
     result = last_json_line(stdout.decode("utf-8", errors="replace"))
     if result is None:
         return fail(f"checker printed no JSON line (exit code {code})")
-    with open(os.path.join(LOGS, "check-result.json"), "w", encoding="utf-8") as stream:
-        json.dump(result, stream, sort_keys=True)
     valid = result.get("valid")
     if not isinstance(valid, bool):
         return fail("checker result has no boolean 'valid'")
-    if valid:
-        score = result.get("score")
-        if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score):
-            return fail(f"valid result with non-numeric score {score!r}")
-        milestone = milestone_number(result.get("milestone"))
-        if result.get("milestone") is None and CONFIG.get("valid_without_milestone") == "score":
-            reward = {"reward": float(score), "valid": 1, "milestone": -1, "opb_score": float(score)}
-            return write_reward(reward)
-        if milestone is None or not 0 <= milestone <= 4:
-            return fail(f"valid result with unreadable milestone {result.get('milestone')!r}")
-        if CONFIG["reward_mode"] == "milestone":
-            value = float(CONFIG["milestone_rewards"][str(milestone)])
-        else:
-            value = float(score)
-        reward = {"reward": value, "valid": 1, "milestone": milestone, "opb_score": float(score)}
-    else:
-        reward = {"reward": float(CONFIG["invalid_reward"]), "valid": 0, "milestone": -1}
-    return write_reward(reward)
+    if not valid:
+        return write_result({"reward": 0, "valid": 0, "milestone": -1, "check": result})
+    score = result.get("score")
+    if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score):
+        return fail(f"valid result with non-numeric score {score!r}")
+    milestone = milestone_number(result.get("milestone"))
+    if milestone is None or not 0 <= milestone <= 4:
+        return fail(f"valid result with unreadable milestone {result.get('milestone')!r}")
+    return write_result({"reward": float(score) / 100, "valid": 1, "milestone": milestone,
+                         "opb_score": float(score), "check": result})
 
 
 if __name__ == "__main__":
