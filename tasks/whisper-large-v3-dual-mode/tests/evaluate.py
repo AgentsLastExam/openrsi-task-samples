@@ -1,4 +1,9 @@
-"""Full bilingual HTTP/SSE evaluation, auto NUMA physical-core pinning, and fixed-B0 scoring."""
+"""Full bilingual HTTP/SSE evaluation, CPU pinning, and fixed-B0 scoring.
+
+Writes one result through orbit_verify. The reward is 1 - 1/R, the share of B0's serving time
+that the weighted speedup R saves, when every gate passes, and 0 when a gate fails or the
+candidate does not serve; an untouched workspace earns 0 and its measurement is a B0 for this
+machine. Anything that is not the candidate's doing exits non-zero without a result."""
 import asyncio
 from collections import deque
 import contextlib
@@ -8,7 +13,9 @@ import json
 import math
 import os
 from pathlib import Path
+import pwd
 import re
+import shutil
 import signal
 import statistics
 import string
@@ -21,19 +28,50 @@ import traceback
 import uuid
 import wave
 
-sys.path.insert(0, '/tests')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from contract import COUNTS, WORKLOADS, aggregate, compare, finite
-from gates import CandidateInvalid, EvaluationFailure, FIXED, authority_json, check_with_changes, sha
+from gates import WORK, CandidateInvalid, EvaluationFailure, FIXED, authority_json, check_with_changes, sha
+from orbit_verify import write
 
-TESTS = Path('/tests')
+TESTS = Path(__file__).resolve().parent
+# The candidate serves as this account, which reads neither the evaluation data nor this
+# directory nor the result.
+CANDIDATE = 'user'
+# A start compiles every kernel with empty caches (torch.compile while CUDA graphs are captured):
+# measured on an H100 node, 445 s in a plain container and 756-795 s under gVisor, with 16 or 32
+# CPUs alike. SGLang-Omni's own start-up limit (SGLANG_OMNI_STARTUP_TIMEOUT, 600 s by default)
+# is set to the same value, so this one is the limit that applies.
+READY_TIMEOUT_S = 1500
+FEEDBACK_BYTES = 60 * 1024  # of what is said here; Orbit takes 64 KiB
 MODEL = '/opt/models/whisper-large-v3'
 MODEL_NAME = 'openai/whisper-large-v3'
 URL = 'http://127.0.0.1:18080'
-PREFIX = 'ASR_AGGREGATE '
+said = []
+# Whether the candidate differs from the baseline, once the workspace has been compared, and how
+# long each service took to be ready.
+state = {'changed': None, 'ready_s': []}
+
+
+def say(text):
+    """Print, and keep for the feedback the agent reads."""
+    print(text, flush=True)
+    said.append(text)
 
 
 def emit(obj):
-    print(json.dumps(obj, allow_nan=False, sort_keys=True), flush=True)
+    say(json.dumps(obj, allow_nan=False, sort_keys=True))
+
+
+def write_result(result):
+    data = '\n'.join(said).encode('utf-8', errors='replace')[-FEEDBACK_BYTES:]
+    write(result, feedback=data.decode('utf-8', errors='ignore'))
+    return 0
+
+
+def refuse(errors):
+    """The result of a candidate that did not get as far as a comparison with B0."""
+    return write_result({'reward': 0, 'pristine': 0, 'candidate_errors': len(errors),
+                         'errors': errors})
 
 
 def _read_cpu_busy_ticks():
@@ -69,6 +107,28 @@ def _gpu_numa_node(pci_bus_id):
     return None
 
 
+def _topology_visible(cpus):
+    return all(Path(f'/sys/devices/system/cpu/cpu{cpu}/topology/core_id').is_file() for cpu in cpus)
+
+
+def _contention_measurable():
+    """Whether /proc/stat counts each CPU's own time, others' included. A sandbox with a kernel
+    of its own spreads only its own time over the CPUs it shows, so no foreign load appears."""
+    lane = sorted(os.sched_getaffinity(0))
+    try:
+        for cpu in lane[:3]:
+            os.sched_setaffinity(0, {cpu})
+            before, deadline = _read_cpu_busy_ticks().get(cpu, 0), time.monotonic() + 0.5
+            while time.monotonic() < deadline:
+                pass
+            busy = _read_cpu_busy_ticks().get(cpu, 0) - before
+            if busy >= 0.6 * 0.5 * os.sysconf('SC_CLK_TCK'):
+                return True
+        return False
+    finally:
+        os.sched_setaffinity(0, set(lane))
+
+
 def bind_hardware():
     try:
         q = subprocess.run(['nvidia-smi', '--query-gpu=index,uuid,name,memory.total,driver_version,pci.bus_id',
@@ -87,20 +147,11 @@ def bind_hardware():
         raise EvaluationFailure('infrastructure', 'gpu_query_failed', 'nvidia-smi failed; see diagnostics.')
     fields = ['index', 'uuid', 'name', 'memory.total', 'driver_version', 'pci.bus_id']
     rows = [dict(zip(fields, [s.strip() for s in line.split(',')])) for line in q.stdout.splitlines() if line.strip()]
-    expected_env = os.environ.get('RSI_HARNESS_EXPECTED_GPU_UUIDS', '').strip()
-    if expected_env:
-        expected = [x.strip() for x in expected_env.split(',') if x.strip()]
-        by_uuid = {r['uuid']: r for r in rows}
-        if len(expected) != 1 or expected[0] not in by_uuid:
-            raise EvaluationFailure('infrastructure', 'gpu_visibility', 'Assigned GPU UUID is not visible via nvidia-smi.')
-        gpu = by_uuid[expected[0]]
-        os.environ['CUDA_VISIBLE_DEVICES'] = gpu['index']
-    else:
-        if len(rows) != 1:
-            raise EvaluationFailure('infrastructure', 'gpu_count_mismatch',
-                                    'Expose the single exclusive GPU reserved for this run.',
-                                    condition=f'Expected 1 visible GPU; found {len(rows)}.')
-        gpu = rows[0]
+    if len(rows) != 1:
+        raise EvaluationFailure('infrastructure', 'gpu_count_mismatch',
+                                'Expose the single exclusive GPU reserved for this run.',
+                                condition=f'Expected 1 visible GPU; found {len(rows)}.')
+    gpu = rows[0]
 
     allowed = sorted(os.sched_getaffinity(0))
     raw_cpus = os.environ.get('RSI_ASR_CPU_LANES', '').strip()
@@ -111,6 +162,10 @@ def bind_hardware():
         ]
         if lane and isinstance(lane[0], list):
             lane = lane[0]
+    elif not _topology_visible(allowed):
+        # A sandbox with a kernel of its own, such as gVisor, shows as many CPUs as it was given
+        # and not which cores they are: there is nothing to choose among.
+        lane = allowed[:16]
     else:
         t0 = _read_cpu_busy_ticks()
         time.sleep(0.2)
@@ -155,8 +210,9 @@ def bind_hardware():
 
     if len(lane) != 16 or len(set(lane)) != 16 or not (set(lane) <= set(allowed)):
         raise EvaluationFailure('infrastructure', 'cpu_lane_size', 'Requires 16 distinct allowed CPU IDs.')
+    topology = _topology_visible(lane)
     phys = set()
-    for cpu in lane:
+    for cpu in lane if topology else ():
         p = Path(f'/sys/devices/system/cpu/cpu{cpu}')
         key = ((p / 'topology/physical_package_id').read_text().strip(), (p / 'topology/core_id').read_text().strip())
         if key in phys:
@@ -165,7 +221,9 @@ def bind_hardware():
     os.sched_setaffinity(0, set(lane))
     return {'gpu': f"{gpu['uuid']}, {gpu['name']}, {gpu['memory.total']}, {gpu['driver_version']}",
             'gpu_name': gpu['name'],
-            'cpu_affinity': sorted(os.sched_getaffinity(0))}
+            'cpu_affinity': sorted(os.sched_getaffinity(0)),
+            'cpu_topology_visible': topology,
+            'cpu_contention_measurable': _contention_measurable()}
 
 
 def load_baseline():
@@ -378,11 +436,13 @@ def metrics(rows, outputs, wall, lang, stream, normalize):
     return m
 
 
-def scrub(lines, protected):
+def scrub(lines, protected, failed):
+    """The service's log without the clips' text; its end is feedback when the pass failed."""
     secrets = {part.strip() for s in protected for part in s.splitlines() if part.strip()}
     fields = re.compile(r'''(?i)(?:["']?\b(?:prompt|transcript|ref_text|hyp_text|audio_fingerprint|payload|delta|text|content)\b["']?\s*[:=]\s*|sampling temp\s*[:=]\s*)''')
     long_text = sorted((s for s in secrets if len(s) >= 8), key=len, reverse=True)
     pattern = re.compile('|'.join(re.escape(s) for s in long_text)) if long_text else None
+    clean = []
     for line in lines:
         field = fields.search(line)
         if field:
@@ -391,12 +451,38 @@ def scrub(lines, protected):
             line = '[protected text]'
         if pattern:
             line = pattern.sub('[protected text]', line)
-        print('server: ' + line, flush=True)
+        clean.append('server: ' + line)
+    for line in clean:
+        print(line, flush=True)
+    if failed:
+        said.extend(line[:240] for line in clean[-60:])
+
+
+def end_candidate_processes():
+    """SIGKILL what the candidate left outside its process group: nothing else runs as it."""
+    uid = pwd.getpwnam(CANDIDATE).pw_uid
+    for _ in range(50):
+        found = [int(p.name) for p in Path('/proc').iterdir() if p.name.isdigit() and _owner(p) == uid]
+        if not found:
+            return
+        for pid in found:
+            with contextlib.suppress(OSError):
+                os.kill(pid, signal.SIGKILL)
+        time.sleep(0.1)
+
+
+def _owner(process):
+    try:
+        fields = (process / 'stat').read_text().rpartition(')')[2].split()
+        return -1 if fields[0] in 'ZX' else process.stat().st_uid
+    except OSError:
+        return -1
 
 
 @contextlib.contextmanager
 def service(cfg, protected):
     with tempfile.TemporaryDirectory(prefix='asr-judge-', dir='/tmp') as tmp:
+        shutil.chown(tmp, CANDIDATE, CANDIDATE)
         env = {k: os.environ[k] for k in ('PATH', 'LD_LIBRARY_PATH', 'CUDA_VISIBLE_DEVICES',
                                            'NVIDIA_VISIBLE_DEVICES', 'NVIDIA_DRIVER_CAPABILITIES') if k in os.environ}
         env.update(HOME=tmp, TMPDIR=tmp, XDG_CACHE_HOME=tmp + '/cache',
@@ -405,7 +491,8 @@ def service(cfg, protected):
                    TOKENIZERS_PARALLELISM='false', TORCHINDUCTOR_CACHE_DIR=tmp + '/inductor',
                    TRITON_CACHE_DIR=tmp + '/triton', TORCH_EXTENSIONS_DIR=tmp + '/extensions',
                    CUDA_CACHE_PATH=tmp + '/cuda', FLASHINFER_WORKSPACE_BASE=tmp + '/flashinfer',
-                   TORCHINDUCTOR_FX_GRAPH_REMOTE_CACHE='0', TORCHINDUCTOR_AUTOTUNE_REMOTE_CACHE='0')
+                   TORCHINDUCTOR_FX_GRAPH_REMOTE_CACHE='0', TORCHINDUCTOR_AUTOTUNE_REMOTE_CACHE='0',
+                   SGLANG_OMNI_STARTUP_TIMEOUT=str(READY_TIMEOUT_S))
         command = ['/opt/asr-venv/bin/python', '-B', '-m', 'sglang_omni.cli', 'serve',
                    '--model-path', MODEL, '--model-name', MODEL_NAME, '--host', '127.0.0.1',
                    '--port', '18080', '--skip-server-warmup']
@@ -413,7 +500,8 @@ def service(cfg, protected):
             command += ['--' + key, str(value).lower() if isinstance(value, bool) else str(value)]
         try:
             proc = subprocess.Popen(command, cwd=tmp, env=env, stdout=subprocess.PIPE,
-                                    stderr=subprocess.STDOUT, start_new_session=True)
+                                    stderr=subprocess.STDOUT, start_new_session=True,
+                                    user=CANDIDATE, group=CANDIDATE, extra_groups=())
         except OSError:
             raise EvaluationFailure('infrastructure', 'service_launch_failed',
                                     'Restore the baked Python executable and check permissions.',
@@ -438,7 +526,8 @@ def service(cfg, protected):
             import requests
             session = requests.Session()
             session.trust_env = False
-            deadline = time.monotonic() + 600
+            started = time.monotonic()
+            deadline = started + READY_TIMEOUT_S
             while time.monotonic() < deadline:
                 if proc.poll() is not None:
                     raise EvaluationFailure('candidate_runtime', 'service_exit', f'Service exited with code {proc.returncode}; inspect server diagnostics.')
@@ -449,8 +538,9 @@ def service(cfg, protected):
                     pass
                 time.sleep(0.5)
             else:
-                raise EvaluationFailure('incomplete', 'readiness_timeout', 'Service did not become ready within 600 seconds.')
+                raise EvaluationFailure('incomplete', 'readiness_timeout', f'Service did not become ready within {READY_TIMEOUT_S} seconds.')
             session.close()
+            state['ready_s'].append(time.monotonic() - started)
             yield proc
             if proc.poll() is not None:
                 raise EvaluationFailure('candidate_runtime', 'service_exit', 'Service exited before pass cleanup.')
@@ -468,10 +558,11 @@ def service(cfg, protected):
             except ProcessLookupError:
                 pass
             proc.wait(timeout=15)
+            end_candidate_processes()
             thread.join(timeout=10)
             if thread.is_alive():
                 raise EvaluationFailure('incomplete', 'service_cleanup_incomplete', 'Service output remained open after process-group termination.')
-            scrub(captured, protected)
+            scrub(captured, protected, failed=sys.exc_info()[0] is not None)
 
 
 def _start_contention_sampler(cpuset):
@@ -482,21 +573,22 @@ def _start_contention_sampler(cpuset):
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
-    if Path('/.dockerenv').exists():
-        mod.tree_pids = lambda procs, _root: set(procs)
+    # Every process of this sandbox is the measurement's own.
+    mod.tree_pids = lambda procs, _root: set(procs)
     sampler = mod.ContentionSampler(set(cpuset), interval_s=30.0, root_pid=os.getpid())
     sampler.start()
     return sampler
 
 
-def main(calibrate=False):
-    if Path('/logs/verifier/reward.json').exists():
-        raise EvaluationFailure('infrastructure', 'stale_reward', 'Judge must start with an empty reward destination.')
+def main():
     hw = bind_hardware()
     cfg, changed = check_with_changes()
-    if calibrate and changed:
-        raise EvaluationFailure('infrastructure', 'calibration_dirty_workspace', 'Calibration requires a pristine unchanged workspace.')
-    b0_record, b0_means = (None, None) if calibrate else load_baseline()
+    state['changed'] = bool(changed)
+    for directory, _, files in os.walk(WORK):
+        for path in [directory, *(os.path.join(directory, name) for name in files)]:
+            os.chown(path, 0, 0, follow_symlinks=False)
+            os.chmod(path, 0o755 if path == directory else 0o644)
+    b0_record, b0_means = load_baseline()
     import torch
     if not torch.cuda.is_available() or torch.cuda.device_count() != 1:
         raise EvaluationFailure('infrastructure', 'cuda_preflight_failed', 'Check Torch/CUDA installation and single-GPU visibility.')
@@ -511,7 +603,7 @@ def main(calibrate=False):
 
     normalize = normalizer()
     protected = [row[1] for group in rows.values() for row in group]
-    sampler = _start_contention_sampler(hw['cpu_affinity'])
+    sampler = _start_contention_sampler(hw['cpu_affinity']) if hw['cpu_contention_measurable'] else None
     repeats = {key: [] for key in WORKLOADS}
     try:
         for key in WORKLOADS:
@@ -542,65 +634,67 @@ def main(calibrate=False):
                                 f"Foreign CPU contention peaked at {contention['peak_foreign_cores']:.2f} cores (> 2.0) on pinned cpuset.")
 
     means, ranges = aggregate(repeats)
-    if calibrate:
-        cal = {
-            'schema': 1,
-            'task': 'rsi/whisper-large-v3-dual-mode',
-            'reference_gpu': hw['gpu_name'],
-            'means': means,
-            'ranges': ranges,
-            'run_id': str(uuid.uuid4()),
-            'created_unix': time.time(),
-        }
-        print('RSI_BASELINE_JSON=' + json.dumps(cal, allow_nan=False, sort_keys=True), flush=True)
-        return 0
-
+    comp = compare(means, b0_means)
+    speedup = comp.pop('reward')
+    if not changed:
+        integrity_failures = [
+            f for f in comp['failed']
+            if 'corpus_wer' in f or 'missing_inter_chunk' in f or 'single_delta_fraction' in f
+        ]
+        if integrity_failures:
+            raise EvaluationFailure('infrastructure', 'baseline_unhealthy',
+                                    'The untouched baseline failed: ' + ', '.join(integrity_failures))
+        comp['failed'] = []
     result = {
-        'run_id': str(uuid.uuid4()),
+        'reward': 0 if comp['failed'] or not changed else max(0.0, 1 - 1 / speedup),
+        'speedup': speedup,
+        'pristine': int(not changed),
+        'failed_gates': len(comp['failed']),
+        'candidate_errors': 0,
+        **comp,
         'hardware': hw,
+        # null where this sandbox cannot see other load on its CPUs: nothing was checked then.
         'contention': contention,
-        'pristine': not changed,
+        'baseline': {key: b0_record.get(key) for key in ('reference_gpu', 'run_id', 'created_unix')},
         'changed_paths': changed,
         'repeats': repeats,
         'means': means,
         'ranges': ranges,
         'scored_requests': 18648,
         'warmup_requests': 18648,
+        'service_ready_s': state['ready_s'],
     }
-    comp = compare(means, b0_means)
-    result.update(comp)
     if not changed:
-        integrity_failures = [
-            f for f in result['failed']
-            if 'corpus_wer' in f or 'missing_inter_chunk' in f or 'single_delta_fraction' in f
-        ]
-        result['pristine_oracle'] = True
-        result['failed'] = integrity_failures
-        result['accepted'] = not integrity_failures
-        result['reward'] = 1.0 if not integrity_failures else None
+        # The value of WHISPER_BASELINE_JSON that makes this run's measurement B0.
+        result['baseline_json'] = {'schema': 1, 'task': 'rsi/whisper-large-v3-dual-mode',
+                                   'reference_gpu': hw['gpu_name'], 'means': means,
+                                   'ranges': ranges, 'run_id': str(uuid.uuid4()),
+                                   'created_unix': time.time()}
+    say('means: ' + json.dumps(means, allow_nan=False, sort_keys=True))
+    say('ratios to B0: ' + json.dumps(comp['ratios_b0'], allow_nan=False, sort_keys=True))
+    say('mode ratios to B0: ' + json.dumps(comp['mode_ratios_b0'], allow_nan=False, sort_keys=True))
+    say(f"weighted speedup R over B0: {speedup:.4f}")
+    if not changed:
+        say('The workspace is the untouched baseline, which earns 0.')
     else:
-        result['accepted'] = not result['failed']
-        if not result['accepted']:
-            result['reward'] = None
-    print(PREFIX + json.dumps(result, allow_nan=False, sort_keys=True), flush=True)
-    if not result['accepted']:
-        return 1
-    Path('/logs/verifier').mkdir(parents=True, exist_ok=True)
-    with open('/logs/verifier/reward.json', 'x', encoding='utf-8') as f:
-        json.dump({'reward': result['reward']}, f, allow_nan=False)
-    return 0
+        say('failed gates: ' + (', '.join(comp['failed']) or 'none'))
+    return write_result(result)
 
 
-def run_cli(calibrate=False):
+def run_cli():
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
     try:
-        raise SystemExit(main(calibrate=calibrate))
+        raise SystemExit(main())
     except CandidateInvalid as exc:
-        emit({'status': 'candidate_invalid', 'errors': exc.errors})
-        sys.exit(1)
+        for item in exc.errors[:100]:
+            emit(item)
+        sys.exit(refuse(exc.errors[:100]))
     except EvaluationFailure as exc:
         emit({'status': exc.category, 'code': exc.code, 'condition': exc.condition,
                'path': exc.path, 'field': exc.field, 'hint': exc.hint})
+        # The candidate's doing, unless the baseline itself failed.
+        if exc.category != 'infrastructure' and state['changed']:
+            sys.exit(refuse([{'category': exc.category, 'code': exc.code, 'condition': exc.condition}]))
         sys.exit(1)
     except ImportError as exc:
         emit({'status': 'infrastructure', 'code': 'dependency_import_failed',
@@ -611,13 +705,11 @@ def run_cli(calibrate=False):
         raise
     except BaseException as exc:
         frames = [{'path': f.filename, 'line': f.lineno, 'function': f.name}
-                  for f in traceback.extract_tb(exc.__traceback__)
-                  if f.filename.startswith('/workspace/')]
-        emit({'status': 'infrastructure_or_incomplete', 'exception': type(exc).__name__,
-               'candidate_frames': frames,
+                  for f in traceback.extract_tb(exc.__traceback__)]
+        emit({'status': 'infrastructure', 'exception': type(exc).__name__, 'frames': frames,
                'hint': 'Check fixed assets, CUDA availability, and sanitized service diagnostics; no reward was written.'})
         sys.exit(1)
 
 
 if __name__ == '__main__':
-    run_cli(calibrate=False)
+    run_cli()

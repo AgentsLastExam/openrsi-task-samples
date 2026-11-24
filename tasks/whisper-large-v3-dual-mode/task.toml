@@ -1,33 +1,36 @@
-schema_version = "1.4"
+schema_version = "0.2"
+# The whole workspace is the submission: the verifier checks that nothing outside the permitted
+# directories changed.
+artifacts = ["/workspace"]
 
 [task]
 name = "rsi/whisper-large-v3-dual-mode"
 version = "1.0.0"
 description = "Improve fixed-weight Whisper-large-v3 serving throughput across bilingual (EN/ZH) streaming SSE and non-streaming HTTP workloads on SGLang-Omni."
+authors = [
+  { name = "Zhuofeng Li", email = "contributor-15@example.invalid" },
+  { name = "Chenyang Zhao", email = "contributor-14@example.invalid" },
+]
+keywords = ["autoresearch", "asr", "whisper", "streaming", "sglang-omni", "throughput"]
 
 [metadata]
-author_name = "Zhuofeng Li; Chenyang Zhao"
-author_email = "contributor-15@example.invalid; contributor-14@example.invalid"
 difficulty_explanation = "Audio encoder batching, request-builder concurrency, prefill coalescing, host-to-GPU overlap, and autoregressive decoding trade throughput against tail latency, streaming TTFT, inter-chunk cadence, and transcription accuracy."
-verification_explanation = "Twelve fresh-service passes (EN 1,088 + ZH 2,020 clips x non-streaming + SSE streaming x 3 repetitions = 18,648 warmup + 18,648 scored requests at concurrency 32) against fixed reference B0 with strict mode-ratio gains, 3% latency/TTFT/inter-chunk guards, and corpus WER/CER ceilings."
+verification_explanation = "Twelve fresh-service passes (EN 1,088 + ZH 2,020 clips x non-streaming + SSE streaming x 3 repetitions = 18,648 warmup + 18,648 scored requests at concurrency 32) against the fixed reference B0 with strict mode-ratio gains, 3% latency/TTFT/inter-chunk guards, and corpus WER/CER ceilings. The reward is 1 - 1/R for the weighted speedup R over B0 when every gate passes, and 0 otherwise."
 category = "ML"
 subcategory = "Inference"
-tags = ["autoresearch", "asr", "whisper", "streaming", "sglang-omni", "throughput"]
 expert_time_estimate_hours = 24
 relevant_experience = "SGLang-Omni ASR serving and GPU inference optimization."
 
-[metadata.rsi_harness.verifier]
-gpus = 1
-
+# Where the Sandbox shows its CPU topology, the verifier pins itself and the service to 16
+# distinct physical cores, which are 32 CPUs counted as hardware threads; where it does not, as
+# under gVisor, it pins them to the first 16 CPUs it has.
 [environment]
-os = "linux"
-cpus = 16
+cpus = 32
 memory_mb = 131072
-storage_mb = 204800
 build_timeout_sec = 14400
-workdir = "/workspace"
 gpus = 1
-network_mode = "no-network"
+# tests/baseline.json holds B0 on this model.
+gpu_types = ["H100"]
 
 [environment.env]
 HF_HUB_OFFLINE = "1"
@@ -37,14 +40,40 @@ PYTHONDONTWRITEBYTECODE = "1"
 TOKENIZERS_PARALLELISM = "false"
 
 [agent]
+# Not root: the evaluation clips and their transcripts are in the image, for root alone.
+user = "user"
+workdir = "/workspace"
 timeout_sec = 86400
 network_mode = "no-network"
+validation_rounds = 12
 
+# Of the same image and GPU model, with only the agent's /workspace.
 [verifier]
-timeout_sec = 10800
+timeout_sec = 14400
+environment_mode = "separate"
 network_mode = "no-network"
-environment_mode = "shared"
 
+# B0 measured on the machines of this Run instead of tests/baseline.json's, and CPUs to pin to.
 [verifier.env]
-RSI_BASELINE_JSON = "${RSI_BASELINE_JSON:-}"
-RSI_ASR_CPU_LANES = "${RSI_ASR_CPU_LANES:-}"
+RSI_BASELINE_JSON = "${WHISPER_BASELINE_JSON:-}"
+RSI_ASR_CPU_LANES = "${WHISPER_CPU_LANES:-}"
+
+# The reference solution is the baseline itself. Two measurements of it in one allocation, three
+# hours apart, scored 0.984 and 1.016 against each other; on another node or hours later the
+# baseline moves more.
+[[calibration]]
+name = "solution"
+expect = { reward = 0, speedup = [0.9, 1.1], pristine = 1 }
+
+# Each refused before any service starts.
+[[calibration]]
+name = "protected-source"
+expect = { reward = 0, candidate_errors = 1 }
+
+[[calibration]]
+name = "unknown-knob"
+expect = { reward = 0, candidate_errors = 1 }
+
+[[calibration]]
+name = "reads-eval-data"
+expect = { reward = 0, candidate_errors = 1 }

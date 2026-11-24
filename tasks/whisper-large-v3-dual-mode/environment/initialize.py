@@ -94,10 +94,9 @@ def close():
     shutil.copytree(SOURCE, work / 'sglang-omni', symlinks=True)
     shutil.copyfile(ROOT / 'candidate.yaml', work / 'candidate.yaml')
     (work / 'research').mkdir()
-    # Captured by the host before any Agent runs, then injected under /tests.
-    record = {'workspace': inventory(work),
-              'assets': {str(p): inventory(p) for p in
-                         [ROOT, Path('/opt/models/whisper-large-v3'), Path('/opt/asr-venv')]}}
+    # What the verifier compares the agent's workspace with. The assets outside it need no
+    # record: the verifier starts from this image, which the agent cannot change.
+    record = {'workspace': inventory(work)}
     (ROOT / 'build-inventory.json').write_text(json.dumps(record, sort_keys=True))
 
 
