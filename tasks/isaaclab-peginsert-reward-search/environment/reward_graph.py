@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Public reward-graph validator/interpreter. Judge uses its own implementation."""
+"""Public reward-graph validator/interpreter. The verifier uses its own implementation."""
 
 from __future__ import annotations
 import argparse, json, math, os, re, sys

@@ -2,7 +2,7 @@
 import argparse, json, os, pathlib, re, sys
 from isaaclab.app import AppLauncher
 
-parser=argparse.ArgumentParser(); parser.add_argument("--recipe",required=True); parser.add_argument("--output-dir",required=True); parser.add_argument("--device",default="cuda:0",help="one Work GPU, cuda:0 or cuda:1; run up to two trials in parallel on distinct devices"); args=parser.parse_args()
+parser=argparse.ArgumentParser(); parser.add_argument("--recipe",required=True); parser.add_argument("--output-dir",required=True); parser.add_argument("--device",default="cuda:0",help="the GPU to train on, cuda:0 or cuda:1; run up to two trials in parallel on distinct devices"); args=parser.parse_args()
 if not re.fullmatch(r"cuda:[0-1]",args.device): raise SystemExit("device must be cuda:0 or cuda:1")
 recipe_path=os.path.abspath(args.recipe); output=os.path.abspath(args.output_dir)
 if not output.startswith("/workspace/research/"): raise SystemExit("output-dir must be below /workspace/research")
@@ -29,5 +29,9 @@ try:
     vecenv.register("IsaacRlgWrapper",lambda config_name,num_actors,**kw:RlGamesGpuEnv(config_name,num_actors,**kw)); env_configurations.register("rlgpu",{"vecenv_type":"IsaacRlgWrapper","env_creator":lambda **kw:wrapped})
     agent_cfg=fixed_agent_config(agent_cfg,output,args.device); runner=Runner(IsaacAlgoObserver()); runner.load(agent_cfg); runner.reset(); runner.run({"train":True,"play":False,"sigma":None})
     (pathlib.Path(output)/"summary.json").write_text(json.dumps({"status":"complete","epochs":50,"transitions":819200,"recipe":recipe_path,"device":args.device})+"\n")
-    gym_env.close()
-finally: app.close()  # ends the process
+    print(f"training complete: {output}/summary.json",flush=True)
+except BaseException:
+    import traceback; traceback.print_exc()
+finally:
+    # Ends here rather than in Kit's shutdown, which hangs where the NVIDIA driver has no graphics libraries.
+    sys.stdout.flush(); sys.stderr.flush(); os._exit(0 if (pathlib.Path(output)/"summary.json").is_file() else 1)

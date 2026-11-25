@@ -1,3 +1,4 @@
+FROM node:24.15.0-bookworm-slim@sha256:4e6b70dd6cbfc88c8157ba19aa3d9f9cce6ba4703576d55459e45efcbc9c5f5d AS node
 FROM python:3.11.16-slim-bookworm
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -67,3 +68,11 @@ RUN mkdir -p /workspace/research \
     && test -z "$(find /workspace/research -mindepth 1 -print -quit)"
 
 WORKDIR /workspace
+# Node.js, as in Orbit's bases, for the agent programs that a Harness installs with npm.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && npm --version
+# The Sandbox runs as long as this command does; the base image's own ends at once.
+CMD ["sleep", "infinity"]
