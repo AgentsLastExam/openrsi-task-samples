@@ -19,8 +19,7 @@ Task.
 `verify.py` runs the generic public science Judge library `science_judge.py`, copied unchanged
 from OpenRSI-X's `science-task-agent` skill, with this Task's configuration in `judge.py`, on
 the image's own Python 3.11. A separate verifier of the Task's image holds only the agent's
-`/workspace/candidate` and reaches only npm's registry, from which the Agent Judge is
-installed. One run:
+`/workspace/candidate` and reaches no network. One run:
 
 1. freezes the candidate (at most 512 regular files and 32 MiB, no symlinks);
 2. recomputes two routes offline, each on its own copy, as its own account, with rlimits,

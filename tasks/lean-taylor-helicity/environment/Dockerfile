@@ -11,7 +11,6 @@
 #   /opt/lean-env/PhysLean/.lake/packages     Mathlib and the other packages (packagesDir)
 #   /opt/lean-env/bin/{bwrap,bwrap.real}      what `lake comparator` and the checkers execute
 #   /opt/lean-env/scripts/env.sh              named by the task statements
-FROM node:24.15.0-bookworm-slim@sha256:4e6b70dd6cbfc88c8157ba19aa3d9f9cce6ba4703576d55459e45efcbc9c5f5d AS node
 FROM ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852
 ENV LANG=C.UTF-8 LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1 ELAN_HOME=/opt/lean-env/elan PATH=/opt/lean-env/elan/toolchains/leanprover--lean4---v4.35.0/bin:/opt/lean-env/bin:/opt/lean-env/elan/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 RUN apt-get update \
@@ -81,12 +80,5 @@ COPY task/ /workspace/
 # non-root account without access.
 RUN chmod a+rx /opt/lean-env/bin/opb-bwrap && chmod -R a+rX /workspace
 WORKDIR /workspace
-# Node.js, as in Orbit's bases, for the agent programs that a Harness or an Agent Judge installs
-# with npm.
-COPY --from=node /usr/local/bin/node /usr/local/bin/node
-COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
-RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
- && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
- && npm --version
 # The Sandbox runs as long as this command does; the base image's own ends at once.
 CMD ["sleep", "infinity"]

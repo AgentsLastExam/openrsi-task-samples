@@ -167,7 +167,7 @@ execution:
     each rubric with the Run's LLM Judge (Judge library science_judge version 9.4).
   access: >-
     The agent has public network access for literature and data. The verifier reaches only the Run's model
-    endpoints and registry.npmjs.org, from which the Agent Judge is installed; routes cannot open internet sockets and get no credentials; reviewers never execute
+    endpoints; routes cannot open internet sockets and get no credentials; reviewers never execute
     candidate code and do not search the web.
   budgets: >-
     The agent has 4 CPUs and 8 GiB for 6 hours; the verifier's timeout is 3600 s: two 60 s routes, a 1200 s audit deadline

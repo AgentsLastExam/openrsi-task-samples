@@ -32,13 +32,12 @@ validation_rounds = 10
 
 # Two 60 s routes, a 1200 s audit and a 1800 s review deadline (tests/judge.py) sum to 3120 s;
 # the rest is slack for freeze, validation and output.
-# The registry is where the Agent Judge that audits the trajectory is installed from; the routes
-# that run the candidate's code have no sockets.
+# No network: Orbit brings the Agent Judge that audits the trajectory, and the routes that run
+# the candidate's code have no sockets.
 [verifier]
 timeout_sec = 3600
 environment_mode = "separate"
-network_mode = "allowlist"
-allowed_hosts = ["registry.npmjs.org"]
+network_mode = "no-network"
 
 # The rubrics and the whole Judge are public: the agent reads tests/ at /opt/validation.
 [verifier.validation]

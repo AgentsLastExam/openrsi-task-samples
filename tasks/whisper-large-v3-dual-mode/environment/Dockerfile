@@ -1,4 +1,3 @@
-FROM docker.io/library/node:24.15.0-bookworm-slim@sha256:4e6b70dd6cbfc88c8157ba19aa3d9f9cce6ba4703576d55459e45efcbc9c5f5d AS node
 FROM docker.io/nvidia/cuda:13.0.0-devel-ubuntu24.04@sha256:1e8ac7a54c184a1af8ef2167f28fa98281892a835c981ebcddb1fad04bdd452d
 ENV DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1 MAX_JOBS=8 CMAKE_BUILD_PARALLEL_LEVEL=8
 RUN apt-get update && apt-get install -y --no-install-recommends python3.12 python3.12-venv python3.12-dev git ca-certificates build-essential cmake ninja-build pkg-config autoconf automake libtool libnuma-dev libibverbs-dev librdmacm-dev libsndfile1 ffmpeg sox libsox-dev libfst-dev patchelf && rm -rf /var/lib/apt/lists/*
@@ -17,11 +16,5 @@ RUN useradd --create-home --shell /bin/bash user \
  && python -I -B /opt/asr-reference/initialize.py close \
  && chown -R user:user /workspace \
  && chmod 0700 /opt/asr-reference/eval-data && test "$(stat -c '%U %a' /opt/asr-reference/eval-data/en.parquet)" = "root 600"
-# Node.js, as in Orbit's bases, for the agent programs that a Harness installs with npm.
-COPY --from=node /usr/local/bin/node /usr/local/bin/node
-COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
-RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
- && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
- && npm --version
 WORKDIR /workspace
 CMD ["sleep", "infinity"]
