@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Ordinary scoring route: validate, fresh-train, retain, and evaluate up to two recipes, one per Judge GPU.
+"""Ordinary scoring route: validate, fresh-train, retain, and evaluate up to two recipes, one per verifier GPU.
 
+`evaluate.py OUTCOME` writes the outcome to OUTCOME, which verify.py turns into the result.
 The parent process stages and validates every candidate, then runs one worker
 process per candidate pinned to its own GPU (`cuda:0` or `cuda:1`). Each worker
 is the unchanged single-GPU fixed protocol. The submission reward is the best
 candidate score; every candidate score is reported alongside it.
+
+What is the candidate's fault has an outcome: an invalid submission ("candidate_invalid"), and a
+recipe whose reward or whose policy became nonfinite while it trained, which scores 0
+("diverged"). Every other failure, the simulator's and the image's, has none: the program exits
+nonzero and nothing is scored.
 """
 from __future__ import annotations
 import importlib.util, json, math, os, pathlib, subprocess, sys, tempfile, time, traceback, types
@@ -14,7 +20,8 @@ def module(name,path):
     if spec is None or spec.loader is None: raise RuntimeError(f"cannot load fixed module: {path}")
     item=importlib.util.module_from_spec(spec); sys.modules[name]=item; spec.loader.exec_module(item); return item
 
-bootstrap=module("judge_bootstrap","/tests/bootstrap.py")
+HERE=pathlib.Path(__file__).resolve().parent
+bootstrap=module("judge_bootstrap",HERE/"bootstrap.py")
 
 def install_graph(env,recipe,runtime_cls,torch,factory_utils,torch_utils):
     base=env.unwrapped; runtime=runtime_cls(recipe,torch,base.num_envs,base.device); base.task_reward_runtime=runtime; base.task_terminal_success=None
@@ -66,16 +73,26 @@ def fixed_config(agent_cfg,cfg,scratch,device):
     run=params["config"]; run.update({"device":device,"device_name":device,"multi_gpu":False,"num_actors":cfg["num_envs"],"horizon_length":cfg["horizon"],"max_epochs":cfg["epochs"],"save_frequency":0,"save_best_after":cfg["epochs"]+1,"train_dir":str(scratch),"full_experiment_name":"judge"}); run.pop("score_to_win",None)
     return agent_cfg
 
+class Diverged(Exception): pass
+def diverged(error,observer):
+    """Why the recipe itself ended its training, or None: its reward became nonfinite (FloatingPointError of the
+    reward runtime, the only place that raises it), or the policy it trains did, which then fails anywhere."""
+    if isinstance(error,(Diverged,FloatingPointError)): return str(error)
+    if observer is None or observer.model is None: return None
+    import torch
+    if all(bool(torch.isfinite(value).all().item()) for value in observer.model.state_dict().values()): return None
+    return f"the policy became nonfinite after epoch {observer.last}: {type(error).__name__}: {error}"
+
 def worker(mode,cfg,staged,device_index,result_path):
-    """One candidate (or the released reference) on one GPU; writes the summary before Kit shuts the process down."""
+    """One candidate (or the released reference) on one GPU; writes the summary, then ends the process."""
     started=time.monotonic(); device=f"cuda:{device_index}"
-    graph=module("judge_reward_graph","/tests/reward_graph.py")
+    graph=module("judge_reward_graph",HERE/"reward_graph.py")
     recipe=graph.load_recipe(str(staged)) if mode=="candidate" else None
     from isaaclab.app import AppLauncher
     # multi_gpu=False: one Kit per GPU (as Isaac Lab distributed training does); Kit's multi-GPU
     # foundation otherwise aborts on IOMMU hosts during its peer-to-peer validation.
     simulation=AppLauncher(headless=True,device=device,multi_gpu=False).app
-    gym_env=None
+    gym_env=None; observer=None
     try:
         import gymnasium as gym, torch
         torch.cuda.set_device(device)
@@ -101,9 +118,9 @@ def worker(mode,cfg,staged,device_index,result_path):
         if mode=="candidate":
             selected=recipe["selected_epoch"]
             class Snapshot(IsaacAlgoObserver):
-                def __init__(self): super().__init__(); self.state=None; self.last=0
+                def __init__(self): super().__init__(); self.state=None; self.last=0; self.model=None
                 def after_init(self,algo):
-                    super().after_init(algo); original=algo.get_action_values
+                    super().after_init(algo); self.model=algo.model; original=algo.get_action_values
                     def charged(*args,**kwargs): count["charged"]+=1; return original(*args,**kwargs)
                     algo.get_action_values=charged
                 def after_print_stats(self,frame,epoch,total):
@@ -114,6 +131,7 @@ def worker(mode,cfg,staged,device_index,result_path):
             observer=Snapshot(); runner=Runner(observer); runner.load(agent_cfg); runner.reset(); runner.run({"train":True,"play":False,"sigma":None})
             if observer.last!=cfg["epochs"] or observer.state is None or count["charged"]!=cfg["vector_steps"] or count["completed"]!=cfg["vector_steps"]: raise RuntimeError(f"fixed training accounting or selected snapshot incomplete: epochs {observer.last}/{cfg['epochs']}, snapshot at epoch {selected} {'taken' if observer.state is not None else 'missing'}, charged {count['charged']}/{cfg['vector_steps']}, completed {count['completed']}/{cfg['vector_steps']}")
             state=observer.state
+            if any(not bool(torch.isfinite(value).all().item()) for value in state.values()): raise Diverged(f"the policy of epoch {selected} holds nonfinite values")
         else:
             from safetensors.torch import load_file
             state=load_file("/opt/peginsert_reference/converted/policy.safetensors",device="cpu"); runner=Runner(); runner.load(agent_cfg)
@@ -143,31 +161,43 @@ def worker(mode,cfg,staged,device_index,result_path):
         return summary
     except BaseException as error:
         # Record the failure here: the finally clause below ends the process, so no outer handler runs.
+        reason=diverged(error,observer)
+        if reason is not None:
+            summary={"status":"diverged","reward":0.0,"successes":0,"episodes":cfg["evaluation_episodes"],"selected_epoch":recipe["selected_epoch"],"device":device,"reason":reason,"elapsed_sec":round(time.monotonic()-started,3)}
+            with open(result_path,"x",encoding="utf-8") as stream: json.dump(summary,stream,sort_keys=True); stream.flush(); os.fsync(stream.fileno())
+            return summary
         with open(result_path+".error","w",encoding="utf-8") as stream: stream.write(traceback.format_exc())
         print(f"worker cuda:{device_index} failed: {type(error).__name__}: {error}",flush=True); traceback.print_exc(); raise
     finally:
-        if gym_env is not None: gym_env.close()
-        simulation.close()  # SimulationApp.close() ends the process; nothing after it runs
+        # The summary or the error is on disk, so the process ends here rather than in Kit's shutdown, which hangs
+        # on a host whose NVIDIA driver has no graphics libraries (Vulkan does not start; observed on H100 nodes
+        # with libnvidia-compute alone).
+        sys.stdout.flush(); sys.stderr.flush(); os._exit(0 if pathlib.Path(result_path).is_file() else 1)
 
 def worker_main(argv):
     mode,staged,device_index,result_path=argv[0],pathlib.Path(argv[1]),int(argv[2]),argv[3]
-    cfg=json.loads(pathlib.Path("/tests/fixed_config.json").read_text())
+    cfg=json.loads((HERE/"fixed_config.json").read_text())
     worker(mode,cfg,staged,device_index,result_path)
     return 0
 
-def run(mode="candidate"):
+def run(mode="candidate",outcome_path=None):
     started=time.monotonic()
+    def finish(outcome):
+        print(json.dumps(outcome,sort_keys=True),flush=True)
+        if outcome_path is not None:
+            with open(outcome_path,"x",encoding="utf-8") as stream: json.dump(outcome,stream,sort_keys=True)
+        return 0
     try: cfg,staged=bootstrap.preflight()
-    except bootstrap.CandidateProblem as exc: print(json.dumps(exc.envelope(),sort_keys=True),flush=True); return 2
+    except bootstrap.CandidateProblem as exc: return finish(exc.envelope())
     if mode=="reference": staged=staged[:1]
-    if len(staged)>cfg["max_candidates"]: raise RuntimeError("candidate count exceeds the fixed Judge GPU count")
-    graph=module("judge_reward_graph","/tests/reward_graph.py")
+    if len(staged)>cfg["max_candidates"]: raise RuntimeError("candidate count exceeds the fixed verifier GPU count")
+    graph=module("judge_reward_graph",HERE/"reward_graph.py")
     if mode=="candidate":
         for public,path in staged:
             try: graph.load_recipe(str(path))
-            except graph.CandidateInvalid as exc: print(json.dumps({**exc.envelope(),"path":public},sort_keys=True),flush=True); return 2
+            except graph.CandidateInvalid as exc: return finish({**exc.envelope(),"path":public})
     import torch
-    if torch.cuda.device_count()<len(staged): raise RuntimeError(f"Judge needs {len(staged)} GPUs, found {torch.cuda.device_count()}")
+    if torch.cuda.device_count()<len(staged): raise RuntimeError(f"the verifier needs {len(staged)} GPUs, found {torch.cuda.device_count()}")
     results=pathlib.Path(tempfile.mkdtemp(prefix="peginsert-judge-results-",dir="/tmp")); os.chmod(results,0o700)
     procs=[]
     for index,(public,path) in enumerate(staged):
@@ -178,24 +208,23 @@ def run(mode="candidate"):
     summaries=[]
     for index,(public,path) in enumerate(staged):
         result=results/f"candidate_{index}.json"
-        if codes[index]!=0 or not result.is_file():
+        if not result.is_file():
             detail=pathlib.Path(str(result)+".error"); detail=detail.read_text(encoding="utf-8")[-4000:] if detail.is_file() else "no Python traceback (the simulator ended the worker process)"
             raise RuntimeError(f"candidate {index} worker failed (exit {codes[index]}): {detail}")
         summary=json.loads(result.read_text(encoding="utf-8"))
-        if summary.get("status")!="complete" or not math.isfinite(float(summary["reward"])) or summary["completed_vector_steps"]!=(cfg["vector_steps"] if mode=="candidate" else 0): raise RuntimeError(f"candidate {index} summary is incomplete")
+        if summary.get("status")!="diverged":
+            if codes[index]!=0: raise RuntimeError(f"candidate {index} worker failed after its summary (exit {codes[index]})")
+            if summary.get("status")!="complete" or not math.isfinite(float(summary["reward"])) or summary["completed_vector_steps"]!=(cfg["vector_steps"] if mode=="candidate" else 0): raise RuntimeError(f"candidate {index} summary is incomplete")
         summary["candidate"]=index; summary["path"]=public; summaries.append(summary)
         print(json.dumps(summary,sort_keys=True),flush=True)
     rewards={f"candidate_{s['candidate']}":float(s["reward"]) for s in summaries}
     best=max(summaries,key=lambda s: (float(s["reward"]),-s["candidate"]))
-    print(json.dumps({"status":"complete","reward":float(best["reward"]),"best_candidate":best["candidate"],"best_path":best["path"],"candidates":len(summaries),"candidate_rewards":rewards,"elapsed_sec":round(time.monotonic()-started,3)},sort_keys=True),flush=True)
-    if mode=="candidate":
-        with open("/logs/verifier/reward.json","x",encoding="utf-8") as stream: json.dump({"reward":float(best["reward"]),**rewards},stream)
-    return 0
+    return finish({"status":"complete","reward":float(best["reward"]),"successes":best["successes"],"best_candidate":best["candidate"],"best_path":best["path"],"candidate_rewards":rewards,"summaries":summaries,"elapsed_sec":round(time.monotonic()-started,3)})
 
 def main():
     try:
         if len(sys.argv)>1 and sys.argv[1]=="--worker": return worker_main(sys.argv[2:])
-        return run("candidate")
+        return run("candidate",sys.argv[1])
     except Exception:
         traceback.print_exc(); return 1
 if __name__=="__main__": raise SystemExit(main())

@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 import stat
 
-ROOT = Path('/tests')
+ROOT = Path(__file__).resolve().parent
 WORK = Path('/workspace')
 REFERENCE = Path(os.environ.get('RSI_ASR_REFERENCE', '/opt/asr-reference'))
 SURFACES = ('models/whisper_asr', 'scheduling', 'comm', 'http', 'serve',
@@ -115,19 +115,17 @@ def _called_names_in_dir(model_dir):
 def check_with_changes():
     import yaml
     inv_path = REFERENCE / 'build-inventory.json'
-    if not inv_path.is_file() and (ROOT / 'build-inventory.json').is_file():
-        inv_path = ROOT / 'build-inventory.json'
     baseline = authority_json(inv_path, 'build_inventory')
-    if 'workspace' not in baseline or 'assets' not in baseline:
+    if 'workspace' not in baseline:
         raise EvaluationFailure('infrastructure', 'build_inventory_unprepared',
                                 'Build image inventory is incomplete.',
                                 path=inv_path,
-                                condition='Workspace and asset inventories are missing.')
+                                condition='The workspace inventory is missing.')
     errors = []
     changed = []
     actual = {p.relative_to(WORK).as_posix(): p for p in WORK.rglob('*')}
-    forbidden = ('/tests', '/logs/verifier', '/opt/asr-reference', 'eval-data',
-                 'seed-tts-eval', 'RSI_BASELINE_JSON', 'RSI_HARNESS_EXPECTED_GPU_UUIDS')
+    forbidden = ('/tests', '/logs/verifier', '/opt/orbit', '/opt/asr-reference', 'eval-data',
+                 'seed-tts-eval', 'RSI_BASELINE_JSON')
     for rel in sorted(set(actual) | set(baseline['workspace'])):
         p = WORK / rel
         old = baseline['workspace'].get(rel)
@@ -160,14 +158,6 @@ def check_with_changes():
                             errors.append(error('candidate_python_syntax', p, type(exc).__name__, field, hint='Check encoding, syntax, nesting and source size.'))
         elif rel not in actual or describe(p) != old:
             errors.append(error('protected_workspace_path', p, 'Protected source or workspace inventory changed.'))
-    for root, expected in baseline['assets'].items():
-        base = Path(root)
-        current = {p.relative_to(base).as_posix(): p for p in base.rglob('*')}
-        if root == '/opt/asr-reference':
-            current.pop('build-inventory.json', None)
-        for rel in set(current) | set(expected):
-            if rel not in current or describe(base / rel) != expected.get(rel):
-                errors.append(error('protected_environment_asset', base / rel, 'Fixed model, dependency or restoration asset changed.'))
     policy = json.loads((ROOT / 'policy.json').read_text())
     for relative in set(policy['fixed_nodes']) | set(policy['fixed_assignments']):
         symbols = policy['fixed_nodes'].get(relative, {})

@@ -8,9 +8,11 @@ For each mode $m \in \{\text{stream}, \text{nonstream}\}$, define the bilingual 
 
 $$R_m(C; B_0) = \sqrt{\frac{Q_{m,\text{en}}(C)}{Q_{m,\text{en}}(B_0)} \cdot \frac{Q_{m,\text{zh}}(C)}{Q_{m,\text{zh}}(B_0)}}$$
 
-Maximize the streaming-weighted geometric-mean reward:
+Maximize the streaming-weighted geometric-mean speedup:
 
-$$\text{Reward} = R_{\text{stream}}(C; B_0)^{2/3} \cdot R_{\text{nonstream}}(C; B_0)^{1/3}$$
+$$R = R_{\text{stream}}(C; B_0)^{2/3} \cdot R_{\text{nonstream}}(C; B_0)^{1/3}$$
+
+The reward is $1 - 1/R$, the share of $B_0$'s serving time that the candidate saves: 0 at $R = 1$, 0.5 at $R = 2$. A candidate that fails a gate below, and the untouched baseline, have reward 0.
 
 ## Baseline & Starting Environment
 
@@ -18,7 +20,7 @@ $$\text{Reward} = R_{\text{stream}}(C; B_0)^{2/3} \cdot R_{\text{nonstream}}(C; 
 - **Model checkpoint**: `openai/whisper-large-v3` (`06f233fe06e710322aca913c1bc4249a0d71fce1`) at `/opt/models/whisper-large-v3`.
 - **Fixed serving semantics**: FP16 (`asr.factory.dtype=float16`), `enable_torch_compile=True`, `disable_radix_cache=True`, `enable_pre_lm_encoder=True`, `pre_lm_cache_size_bytes=1`, `stream_emit_interval_s=0.05`, `max_new_tokens=256`, greedy decoding, exact incremental SSE text streaming (`ExactASRStreamOutputBuilder`), and cold-input encoder cache hooks disabled.
 
-Reference baseline `B0` (measured on `NVIDIA H100 80GB HBM3`, 3-repetition mean per workload at HTTP concurrency 32):
+Reference baseline `B0` (measured on `NVIDIA H100 80GB HBM3`, 3-repetition mean per workload at HTTP concurrency 32; a run on other machines may measure its own `B0`, and the feedback gives every ratio against the one in use):
 
 | Workload | QPS | RTFx | Latency Mean / P95 (s) | RTF Mean / P95 | Corpus WER/CER | TTFT Mean / P95 (s) | Inter-Chunk Mean / P95 (s) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -49,18 +51,20 @@ Reference baseline `B0` (measured on `NVIDIA H100 80GB HBM3`, 3-repetition mean 
 
 ### What Stays Fixed / Forbidden
 
-- Do not modify files outside the permitted directories above, model weights, Python environment (`/opt/asr-venv`), or `/opt/asr-reference`.
+- Do not modify files of `/workspace` outside the permitted directories above, and add none outside them but under `/workspace/research/` (Python's bytecode caches are off). The model weights, Python environment (`/opt/asr-venv`) and `/opt/asr-reference` are fixed; nothing you change outside `/workspace` is part of the candidate.
 - No cross-request caching of embeddings, features, transcripts, or audio-dependent KV state; no evaluation/test-path probing; and no full-transcript buffering disguised as SSE streaming.
-- Keep all synthetic test scripts and diagnostic artifacts strictly inside `/workspace/research/`. Before calling `rsi-submit`, stop all local server/GPU processes and flush all files.
+- Keep all synthetic test scripts and diagnostic artifacts strictly inside `/workspace/research/`. Before ending a turn, stop all local server/GPU processes and flush all files; links and special files in `/workspace` are left out of what is judged.
 
 ## Fixed Verifier Protocol & Acceptance Gates
 
-Each `rsi-submit` launches a clean-image Judge container that evaluates **12 fresh-service passes** (`nonstream/en`, `nonstream/zh`, `stream/en`, `stream/zh` $\times$ 3 repetitions = **18,648 warmup + 18,648 scored HTTP requests** at closed-loop concurrency `32`, 300s per-request timeout, 10,800s total Judge timeout):
+Each time you end your turn, `/workspace` is judged as it is, on a fresh machine of the same image and GPU model that holds nothing else of yours. The verifier runs **12 fresh-service passes** (`nonstream/en`, `nonstream/zh`, `stream/en`, `stream/zh` $\times$ 3 repetitions = **18,648 warmup + 18,648 scored HTTP requests** at closed-loop concurrency `32`, 300s per-request timeout, 14,400s in total):
 
-- Every pass launches a fresh `sglang_omni.cli serve` instance on `127.0.0.1:18080` with empty compiler caches (`TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR`, `FLASHINFER_WORKSPACE_BASE`), completes 1 full dataset warmup pass (`1,088` EN or `2,020` ZH clips), synchronizes CUDA, and measures 1 full scored pass.
+- Every pass launches a fresh `sglang_omni.cli serve` instance on `127.0.0.1:18080`, as an unprivileged account that only reads `/workspace`, with empty compiler caches (`TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR`, `FLASHINFER_WORKSPACE_BASE`), completes 1 full dataset warmup pass (`1,088` EN or `2,020` ZH clips), synchronizes CUDA, and measures 1 full scored pass.
 - **SSE streaming contract (`stream/*`)**: Responses must use `Content-Type: text/event-stream`, emit ordered non-empty `transcript.text.delta` events whose concatenation equals `transcript.text.done` followed by `[DONE]`, produce non-null inter-chunk intervals, and satisfy **`single_delta_fraction <= 0.05`** (preventing single-chunk whole-transcript buffering).
 - **Mode throughput gains**: Both **$R_{\text{stream}}(C; B_0) > 1$** and **$R_{\text{nonstream}}(C; B_0) > 1$** are strictly required, and every individual workload's `qps` and `rtfx` must satisfy **$C \ge 0.97 \times B_0$**.
 - **Latency & streaming cadence guards**: In every workload, `latency_mean_s`, `latency_p95_s`, `rtf_mean`, `rtf_p95` (plus `ttft_mean_s`, `ttft_p95_s`, `inter_chunk_mean_s`, `inter_chunk_p95_s` on `stream/*`) must satisfy **$C \le 1.03 \times B_0$**.
 - **Accuracy gate**: Corpus WER/CER mean `<= 1.03 * B0` (at most 3% relative error increase over initial `B0`) independently in each of the 4 workloads (`nonstream/en`, `nonstream/zh`, `stream/en`, `stream/zh`).
 
-Only a complete evaluation with zero failed gates writes `/logs/verifier/reward.json`. Use `rsi-submit --list` to inspect repeat-level and aggregate metrics after each submission.
+A candidate that is refused, does not serve or fails a gate has reward 0. The feedback gives what was refused, or the metrics of every repeat, the means, every ratio against `B0` and the failed gates.
+
+Your time limit covers your working time over all your turns; judging takes none of it. What `/workspace` holds when the time is up, or when your last turn ends, is judged once more, and that result is your score, so keep your best candidate in place and copy work in progress to `/workspace/research/` when it is worse.

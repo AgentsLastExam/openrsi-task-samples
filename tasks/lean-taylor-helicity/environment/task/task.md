@@ -12,7 +12,7 @@ with their exact names in
 namespace `TaylorHelicity`. Copy the statement and supply the proof. Other rungs
 may be omitted. Helper lemmas belong in the same file. Use explicit lemma arguments to tactics
 in place of adding attributes such as simp tags. The supplied starter file
-shows the imports and namespace. Submit with `rsi-submit` to have it judged.
+shows the imports and namespace.
 
 | Declaration | Points | Required physics or analysis |
 |---|---:|---|
@@ -85,5 +85,5 @@ the trusted definitions, statements, toolchain, or dependencies.
 Checks use at most four threads, an 8 GiB Lean memory limit,
 a 4 MB diagnostic limit and a total 3500-second comparator deadline. There is no
 numerical tolerance: theorem matching is exact. Partial scoring checks cost extra
-time; omit unproved declarations when possible. Each judged submission reports JSON
+time; omit unproved declarations when possible. Each judgement reports JSON
 with `valid`, `level`, `milestone`, `score`, `message`, and `records_version`.

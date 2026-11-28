@@ -1,4 +1,4 @@
-"""Source-derived hooks shared only by public Work tooling."""
+"""Source-derived hooks shared only by the agent's public tooling."""
 import types
 
 def configure_assets(env_cfg):

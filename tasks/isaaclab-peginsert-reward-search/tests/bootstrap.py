@@ -2,7 +2,7 @@
 from __future__ import annotations
 import base64, csv, hashlib, importlib.metadata, json, os, pathlib, re, stat, struct, subprocess, sys, tempfile
 
-TESTS=pathlib.Path("/tests"); WORK=pathlib.Path("/workspace")
+TESTS=pathlib.Path(__file__).resolve().parent; WORK=pathlib.Path("/workspace")
 LOCK_LINE=re.compile(r"^([A-Za-z0-9_.-]+)(?:\[[^]]+\])?==([^;\s]+)$")
 class CandidateProblem(Exception):
     def __init__(self,code,field,condition,expected,actual,hint): self.code=code; self.field=field; self.condition=condition; self.expected=expected; self.actual=actual; self.hint=hint
@@ -54,8 +54,8 @@ EXTRA_CANDIDATES=("reward_1.json",)
 def candidate_files():
     """Ordered public candidate paths: the primary recipe plus one optional extra under /workspace/candidates."""
     entries={p.name:p for p in WORK.iterdir()}
-    if not {"reward.json","research"}<=set(entries) or not set(entries)<={"reward.json","research","candidates"}: bad("workspace_scope","$","root_entries",["research","reward.json","candidates (optional)"],sorted(entries),"Keep only the candidate file, the optional candidates directory, and the Work-only research directory at workspace root.")
-    if entries["research"].is_symlink() or not entries["research"].is_dir(): bad("research_type","/workspace/research","real_directory","directory","other","Replace research with a real directory; Judge ignores its contents.")
+    if not {"reward.json","research"}<=set(entries) or not set(entries)<={"reward.json","research","candidates"}: bad("workspace_scope","$","root_entries",["research","reward.json","candidates (optional)"],sorted(entries),"Keep only the candidate file, the optional candidates directory, and the research directory, which the verifier ignores, at workspace root.")
+    if entries["research"].is_symlink() or not entries["research"].is_dir(): bad("research_type","/workspace/research","real_directory","directory","other","Replace research with a real directory; the verifier ignores its contents.")
     files=[entries["reward.json"]]
     if "candidates" in entries:
         extra=entries["candidates"]

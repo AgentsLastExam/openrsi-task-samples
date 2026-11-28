@@ -1,4 +1,3 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
-cd /workspace
-exec /opt/asr-venv/bin/python -I -B /tests/evaluate.py
+exec /opt/asr-venv/bin/python -I -B evaluate.py

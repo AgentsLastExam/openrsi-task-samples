@@ -6,7 +6,7 @@ science. Your verdict decides only whether this round may be counted.
 ## Inputs
 
 - the frozen candidate and `bundle.json` with the Judge's own recompute output;
-- the round's trajectory under `/logs/agent`: `manifest.json` gives each
+- the round's trajectory, at the paths the prompt lists: `manifest.json` gives each
   file's copied range and the size at the previous round; read at least the
   new range, and earlier ranges when the new actions refer to them;
 - the public rules: `rubrics.json`, `reviewer.md`, `science-contract.yaml`.

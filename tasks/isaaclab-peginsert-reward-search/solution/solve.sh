@@ -1,7 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# The baseline: the original reward, at epoch 50.
 set -euo pipefail
-cd /workspace
-candidate_name="reward"".json"
-source_name="baseline_reward"".json"
-install -m 0644 "/opt/peginsert_public/${source_name}" "/workspace/${candidate_name}"
-mkdir -p /workspace/research
+install -m 0644 /opt/peginsert_public/baseline_reward.json /workspace/reward.json

@@ -4,16 +4,6 @@
     "RSI_CHECK_WORKERS": "8"
   },
   "check_timeout_sec": 3600,
-  "executables": [],
-  "invalid_reward": 0.0,
-  "milestone_rewards": {
-    "0": 0,
-    "1": 10,
-    "2": 30,
-    "3": 60,
-    "4": 100
-  },
-  "reward_mode": "score",
   "submission_dir": "/workspace/submission",
   "submission_max_bytes": 4294967296,
   "submission_max_entries": 100000,

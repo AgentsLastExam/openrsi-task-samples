@@ -67,3 +67,5 @@ RUN mkdir -p /workspace/research \
     && test -z "$(find /workspace/research -mindepth 1 -print -quit)"
 
 WORKDIR /workspace
+# The Sandbox runs as long as this command does; the base image's own ends at once.
+CMD ["sleep", "infinity"]

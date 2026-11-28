@@ -1,18 +1,19 @@
 """The science-ising3d Judge: this task's routes and deadlines.
 
-tests/test.sh runs this file in every Judge; ``python3 /tests/judge.py
---recompute /workspace/candidate`` previews the routes in Work.
+verify.py runs this file in every verifier; ``python3 /opt/validation/judge.py
+--recompute /workspace/candidate`` previews the routes where the agent works.
 science_judge.py, the generic public science Judge library (copied unchanged),
 does everything else: it freezes the candidate, recomputes each route
-isolated, audits the round's trajectory with the run's own Agent and reviews
-every rubric with the Judge model, both through rsi-agent, then writes the
-reward.
+isolated, audits the agent's trajectory and reviews every rubric, both through
+rsi-agent, then writes the reward.
 """
 
+import os
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parent))  # -I drops the script directory
+HERE = Path(__file__).resolve().parent
+sys.path.append(str(HERE))  # -I drops the script directory
 import science_judge as sj  # noqa: E402
 
 # Finite pressure and derivative probes of model.py:pressure(K); no verdict.
@@ -59,6 +60,10 @@ CONFIG = sj.JudgeConfig(
     review_workers=4,
     thread_env=("OMP_NUM_THREADS",),
     candidate_order=("theory.md",),
+    tests_dir=str(HERE),
+    logs_dir=os.environ.get("SCIENCE_LOGS_DIR", sj.JudgeConfig.logs_dir),
+    trajectory_dir=os.environ.get("SCIENCE_TRAJECTORY_DIR", sj.JudgeConfig.trajectory_dir),
+    rsi_agent=os.environ.get("SCIENCE_RSI_AGENT", sj.JudgeConfig.rsi_agent),
 )
 
 if __name__ == "__main__":
